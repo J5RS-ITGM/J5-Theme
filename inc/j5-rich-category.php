@@ -712,7 +712,7 @@ function j5rc_render_articles() {
 				<?php foreach ( $posts as $p ) :
 					$url     = get_permalink( $p );
 					$title   = get_the_title( $p );
-					$thumb   = get_the_post_thumbnail_url( $p, 'medium_large' );
+					$thumb   = function_exists( 'j5_post_card_image_url' ) ? j5_post_card_image_url( $p, 'medium_large' ) : get_the_post_thumbnail_url( $p, 'medium_large' ); // J5-POST-IMAGES
 					$excerpt = has_excerpt( $p ) ? get_the_excerpt( $p ) : wp_trim_words( wp_strip_all_tags( strip_shortcodes( $p->post_content ) ), 22, '&hellip;' );
 					$cats    = get_the_category( $p->ID );
 				?>

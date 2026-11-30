@@ -77,6 +77,12 @@
     display: block;
     border-radius: 8px;
 }
+/* Post option "Show the full featured image": natural shape, no crop. J5-POST-IMAGES */
+.j5-single-hero--full img {
+    max-height: none;
+    aspect-ratio: auto;
+    object-fit: contain;
+}
 .j5-single-hero figcaption {
     font-size: .8rem;
     color: var(--j5-ink-mute, #6e6e66);

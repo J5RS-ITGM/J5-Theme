@@ -70,7 +70,7 @@ while ( have_posts() ) :
 
 		<?php if ( has_post_thumbnail() ) : ?>
 		<!-- === J5-SINGLE-HERO-START === -->
-		<figure class="j5-single-hero">
+		<figure class="j5-single-hero<?php echo ( function_exists( 'j5_post_hero_is_full' ) && j5_post_hero_is_full( $j5_post_id ) ) ? ' j5-single-hero--full' : ''; ?>">
 			<?php the_post_thumbnail( 'large' ); ?>
 			<?php
 			$j5_thumb_caption = get_the_post_thumbnail_caption();
@@ -143,7 +143,11 @@ while ( have_posts() ) :
 				?>
 					<a class="j5-single-rcard" href="<?php echo esc_url( get_permalink( $j5_rel ) ); ?>">
 						<span class="thumb">
-							<?php if ( has_post_thumbnail( $j5_rel ) ) { echo get_the_post_thumbnail( $j5_rel, 'medium_large' ); } ?>
+							<?php
+							// Card image if the post has one, else its featured image. J5-POST-IMAGES
+							$j5_rel_img = function_exists( 'j5_post_card_image_id' ) ? j5_post_card_image_id( $j5_rel ) : (int) get_post_thumbnail_id( $j5_rel );
+							if ( $j5_rel_img ) { echo wp_get_attachment_image( $j5_rel_img, 'medium_large' ); }
+							?>
 						</span>
 						<?php if ( $j5_rel_cat ) : ?>
 							<span class="cat"><?php echo esc_html( wp_specialchars_decode( $j5_rel_cat->name ) ); ?></span>

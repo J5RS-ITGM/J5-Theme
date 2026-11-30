@@ -169,6 +169,8 @@ if ( file_exists( get_stylesheet_directory() . '/inc/j5-chrome-setup.php' ) ) {
 
 // === J5-SINGLE-POST-REQUIRES-START ===
 require_once get_stylesheet_directory() . '/inc/j5-single-setup.php';
+// Per-post image options: full (uncropped) featured image on the post page + separate card image. J5-POST-IMAGES
+require_once get_stylesheet_directory() . '/inc/j5-post-images.php';
 // === J5-SINGLE-POST-REQUIRES-END ===
 // === J5-LANDING-REQUIRES-START ===
 // Added by j5-landing-patch install.sh. Remove this block (including

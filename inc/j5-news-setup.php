@@ -268,7 +268,7 @@ if ( ! function_exists( 'j5_news_render_hero_card' ) ) {
 			$pill_modifier = ' j5-cat-pill--news';
 		}
 
-		$thumb_url = get_the_post_thumbnail_url( $post_id, 'large' );
+		$thumb_url = function_exists( 'j5_post_card_image_url' ) ? j5_post_card_image_url( $post_id, 'large' ) : get_the_post_thumbnail_url( $post_id, 'large' ); // J5-POST-IMAGES
 		?>
 		<article class="j5-news-hero">
 			<a class="j5-news-hero-img" href="<?php echo esc_url( $permalink ); ?>" aria-label="<?php echo esc_attr( $title ); ?>">
@@ -334,7 +334,7 @@ if ( ! function_exists( 'j5_news_render_card' ) ) {
 			$cat_class .= ' j5-news-card-cat--news';
 		}
 
-		$thumb_url = get_the_post_thumbnail_url( $post_id, 'medium_large' );
+		$thumb_url = function_exists( 'j5_post_card_image_url' ) ? j5_post_card_image_url( $post_id, 'medium_large' ) : get_the_post_thumbnail_url( $post_id, 'medium_large' ); // J5-POST-IMAGES
 		?>
 		<article class="j5-news-card">
 			<a class="j5-news-card-img" href="<?php echo esc_url( $permalink ); ?>" aria-label="<?php echo esc_attr( $title ); ?>">
@@ -489,7 +489,7 @@ if ( ! function_exists( 'j5_news_render_latest_section' ) ) {
 						$excerpt   = has_excerpt( $post_id ) ? get_the_excerpt( $post_id ) : wp_trim_words( strip_shortcodes( get_the_content( null, false, $post_id ) ), 22, '&hellip;' );
 						$date      = get_the_date( 'M j, Y', $post_id );
 						$read_time = function_exists( 'j5_news_read_time' ) ? j5_news_read_time( $post_id ) : '';
-						$thumb_url = get_the_post_thumbnail_url( $post_id, 'medium_large' );
+						$thumb_url = function_exists( 'j5_post_card_image_url' ) ? j5_post_card_image_url( $post_id, 'medium_large' ) : get_the_post_thumbnail_url( $post_id, 'medium_large' ); // J5-POST-IMAGES
 						$cats      = get_the_category( $post_id );
 						$cat_name  = ! empty( $cats ) ? $cats[0]->name : 'News';
 						?>
