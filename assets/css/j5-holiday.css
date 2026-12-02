@@ -42,8 +42,7 @@ body.j5-holiday #j5-site-header .j5-logo__wordmark::after { content: "Rescue Sup
 .j5-holiday-bar[hidden] { display: none; }
 .j5-holiday-bar__icon { flex: none; }
 .j5-holiday-bar__title,
-.j5-holiday-bar__link,
-.j5-holiday-bar__snow {
+.j5-holiday-bar__link {
 	font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
@@ -58,19 +57,6 @@ body.j5-holiday #j5-site-header .j5-logo__wordmark::after { content: "Rescue Sup
 	padding: 4px 0;
 }
 .j5-holiday-bar__link:hover { color: #fff; border-bottom-color: #fff; }
-.j5-holiday-bar__snow {
-	min-height: 28px;
-	padding: 5px 10px;
-	font-weight: 600;
-	font-size: 13px;
-	line-height: 1.2;
-	color: #f5f1e8;
-	background: transparent;
-	border: 1px solid rgba(245, 241, 232, 0.55);
-	border-radius: 3px;
-	cursor: pointer;
-}
-.j5-holiday-bar__snow:hover { border-color: #f5f1e8; background: rgba(245, 241, 232, 0.08); }
 .j5-holiday-bar__x {
 	position: absolute;
 	right: 6px;
@@ -88,8 +74,7 @@ body.j5-holiday #j5-site-header .j5-logo__wordmark::after { content: "Rescue Sup
 	cursor: pointer;
 }
 .j5-holiday-bar button:focus-visible,
-.j5-holiday-bar a:focus-visible,
-.j5-xmas-control:focus-visible { outline: 3px solid #efd48d; outline-offset: 3px; }
+.j5-holiday-bar a:focus-visible { outline: 3px solid #efd48d; outline-offset: 3px; }
 @media (max-width: 760px) {
 	.j5-holiday-bar { justify-content: flex-start; padding-left: 16px; }
 	.j5-holiday-bar__msg { display: none; }
@@ -130,24 +115,7 @@ body.j5-holiday-home .j5-hero > .j5-hero-grid { position: relative; z-index: 2; 
 	animation: j5-xmas-glimmer var(--period) ease-in-out var(--offset) infinite alternate;
 }
 @keyframes j5-xmas-glimmer { from { opacity: 0.16; } to { opacity: 0.8; } }
-.j5-xmas-quiet .j5-xmas-swag i { animation: none; opacity: 0.4; }
 .j5-hero[data-offscreen] .j5-xmas-swag i { animation-play-state: paused; }
-/* Shown in the hero only when the holiday bar (and its snow switch) is dismissed. */
-.j5-xmas-control {
-	position: absolute;
-	right: clamp(12px, 2vw, 32px);
-	bottom: 20px;
-	z-index: 4;
-	min-height: 38px;
-	padding: 8px 14px;
-	color: #fff;
-	font: 600 14px/1.25 'Barlow', system-ui, sans-serif;
-	border: 1px solid rgba(255, 255, 255, 0.46);
-	border-radius: 24px;
-	background: rgba(19, 23, 28, 0.91);
-	cursor: pointer;
-}
-.j5-xmas-control[hidden] { display: none; }
 @media (max-width: 760px) {
 	.j5-xmas-garland { height: 40px; }
 	.j5-xmas-swag { flex-basis: 290px; }
@@ -209,5 +177,4 @@ body.j5-holiday-christmas.j5-holiday-home .j5-hero.j5-hero::after {
 			url('../img/holiday/hero-1000.webp') 68% top / auto 100% no-repeat;
 	}
 	body.j5-holiday-christmas.j5-holiday-home .j5-hero.j5-hero > .j5-hero-grid { padding-top: calc(var(--j5-photo-height) - 10px); }
-	body.j5-holiday-christmas.j5-holiday-home .j5-xmas-control { bottom: auto; top: calc(var(--j5-photo-height) - 46px); }
 }

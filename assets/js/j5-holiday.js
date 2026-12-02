@@ -1,8 +1,18 @@
-/* J5-HOLIDAY (2026-12): garland lights, falling snow and the holiday bar
-   controls on the home page hero. Loaded only while the overlay is on
-   (inc/j5-holiday.php). Decorative layers never take clicks. */
+/* J5-HOLIDAY (2026-12): garland lights and falling snow on the home page hero,
+   plus the holiday bar's dismiss button. Loaded only while the overlay is on
+   (inc/j5-holiday.php). Decorative layers never take clicks. Snow stays off
+   for visitors whose device asks for reduced motion. */
 (() => {
   'use strict';
+
+  // Holiday bar: dismiss for this browser session.
+  const bar = document.querySelector('[data-j5-holiday-bar]');
+  const dismiss = bar ? bar.querySelector('[data-j5-hide-bar]') : null;
+  if (dismiss) dismiss.addEventListener('click', () => {
+    bar.hidden = true;
+    try { sessionStorage.setItem('j5-holiday-bar', 'off'); } catch (e) { /* Storage is optional. */ }
+  });
+
   const hero = document.querySelector('body.j5-holiday-home .j5-hero');
   if (!hero || hero.querySelector('.j5-xmas-garland')) return;
 
@@ -42,11 +52,6 @@
 
   const ctx = canvas.getContext('2d');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const snowKey = 'j5-holiday-snow';
-  const barKey = 'j5-holiday-bar';
-  let choice;
-  try { choice = localStorage.getItem(snowKey); } catch (e) { /* Storage is optional. */ }
-  let snowOn = !reduced.matches && choice !== 'off';
   let inView = true;
   let frame = 0;
   let lastTime = 0;
@@ -54,24 +59,6 @@
   let height = 0;
   let flakes = [];
 
-  const bar = document.querySelector('[data-j5-holiday-bar]');
-  const barToggle = bar ? bar.querySelector('[data-j5-toggle-snow]') : null;
-  const fallback = document.createElement('button');
-  fallback.type = 'button';
-  fallback.className = 'j5-xmas-control';
-  hero.append(fallback);
-  const controls = [barToggle, fallback].filter(Boolean);
-
-  function renderControls() {
-    for (const button of controls) {
-      button.setAttribute('aria-pressed', String(snowOn));
-      button.textContent = snowOn ? 'Snow: on' : 'Snow: off';
-    }
-    // The in-hero switch only shows when the bar's own switch is not on screen.
-    fallback.hidden = !!(barToggle && barToggle.getClientRects().length);
-    canvas.hidden = !snowOn;
-    hero.classList.toggle('j5-xmas-quiet', !snowOn);
-  }
   function newFlake() {
     const depth = Math.random() ** 1.6;
     return {
@@ -89,7 +76,6 @@
     if (ctx) ctx.setTransform(density, 0, 0, density, 0, 0);
     flakes = Array.from({ length: Math.min(110, Math.round(width * height / 6900)) }, newFlake);
     sizeGarland();
-    renderControls();
   }
   function draw(time) {
     frame = requestAnimationFrame(draw);
@@ -111,28 +97,13 @@
   function syncAnimation() {
     cancelAnimationFrame(frame);
     lastTime = 0;
+    const snowOn = !reduced.matches;
+    canvas.hidden = !snowOn;
     hero.toggleAttribute('data-offscreen', !inView || document.hidden);
     if (ctx && snowOn && inView && !document.hidden) frame = requestAnimationFrame(draw);
   }
 
-  for (const button of controls) button.addEventListener('click', () => {
-    snowOn = !snowOn;
-    choice = snowOn ? 'on' : 'off';
-    try { localStorage.setItem(snowKey, choice); } catch (e) { /* Storage is optional. */ }
-    renderControls();
-    syncAnimation();
-  });
-  const dismiss = bar ? bar.querySelector('[data-j5-hide-bar]') : null;
-  if (dismiss) dismiss.addEventListener('click', () => {
-    bar.hidden = true;
-    try { sessionStorage.setItem(barKey, 'off'); } catch (e) { /* Storage is optional. */ }
-    renderControls();
-  });
-  reduced.addEventListener('change', () => {
-    snowOn = !reduced.matches && choice !== 'off';
-    renderControls();
-    syncAnimation();
-  });
+  reduced.addEventListener('change', syncAnimation);
   document.addEventListener('visibilitychange', syncAnimation);
   new ResizeObserver(sizeScene).observe(hero);
   new IntersectionObserver(([entry]) => {

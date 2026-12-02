@@ -268,7 +268,6 @@ add_action( 'wp_body_open', function () {
 		<?php if ( $has_gifts ) : ?>
 			<a class="j5-holiday-bar__link" href="#j5-holiday-gifts">Shop gift ideas</a>
 		<?php endif; ?>
-		<button type="button" class="j5-holiday-bar__snow" data-j5-toggle-snow aria-pressed="true">Snow: on</button>
 		<button type="button" class="j5-holiday-bar__x" data-j5-hide-bar aria-label="Dismiss holiday message"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
 	</div>
 	<script>try{if(sessionStorage.getItem('j5-holiday-bar')==='off'){document.currentScript.previousElementSibling.hidden=true;}}catch(e){}</script>
