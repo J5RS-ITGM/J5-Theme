@@ -39,7 +39,8 @@ const J5_HOLIDAY_XMAS_END = '2026-12-25';
 const J5_HOLIDAY_END      = '2027-01-01';
 
 /**
- * Saved settings with defaults. mode: off|on. gifts: up to 4 product IDs.
+ * Saved settings with defaults. mode: off|on. gifts: up to 4 picks, each
+ * array( 'type' => 'product'|'cat', 'id' => product ID | product_cat term ID ).
  *
  * @return array
  */
@@ -115,27 +116,94 @@ function j5_holiday_is_home() {
 }
 
 /**
- * Gift picks that can actually be shown (published, visible in the catalog).
+ * Saved gift picks, cleaned up. A bare number (first version of this module)
+ * is read as a product ID.
  *
- * @return WC_Product[]
+ * @return array[] each array( 'type' => 'product'|'cat', 'id' => int )
  */
-function j5_holiday_gift_products() {
-	static $products = null;
-	if ( null !== $products ) {
-		return $products;
-	}
-	$products = array();
-	if ( ! function_exists( 'wc_get_product' ) ) {
-		return $products;
-	}
+function j5_holiday_gift_picks() {
 	$settings = j5_holiday_settings();
-	foreach ( array_slice( array_filter( array_map( 'absint', (array) $settings['gifts'] ) ), 0, 4 ) as $id ) {
-		$product = wc_get_product( $id );
-		if ( $product && 'publish' === $product->get_status() && $product->is_visible() ) {
-			$products[] = $product;
+	$picks    = array();
+	foreach ( (array) $settings['gifts'] as $pick ) {
+		if ( is_array( $pick ) ) {
+			$type = ( isset( $pick['type'] ) && 'cat' === $pick['type'] ) ? 'cat' : 'product';
+			$id   = isset( $pick['id'] ) ? absint( $pick['id'] ) : 0;
+		} else {
+			$type = 'product';
+			$id   = absint( $pick );
+		}
+		if ( $id ) {
+			$picks[] = array( 'type' => $type, 'id' => $id );
 		}
 	}
-	return $products;
+	return array_slice( $picks, 0, 4 );
+}
+
+/**
+ * Gift picks that can actually be shown: products that are published and
+ * visible in the catalog, categories that exist and hold products.
+ *
+ * @return array[] each array( 'type' => 'product', 'product' => WC_Product )
+ *                 or array( 'type' => 'cat', 'term' => WP_Term )
+ */
+function j5_holiday_gift_items() {
+	static $items = null;
+	if ( null !== $items ) {
+		return $items;
+	}
+	$items = array();
+	if ( ! function_exists( 'wc_get_product' ) ) {
+		return $items;
+	}
+	foreach ( j5_holiday_gift_picks() as $pick ) {
+		if ( 'cat' === $pick['type'] ) {
+			$term = get_term( $pick['id'], 'product_cat' );
+			if ( $term && ! is_wp_error( $term ) && $term->count > 0 ) {
+				$items[] = array( 'type' => 'cat', 'term' => $term );
+			}
+			continue;
+		}
+		$product = wc_get_product( $pick['id'] );
+		if ( $product && 'publish' === $product->get_status() && $product->is_visible() ) {
+			$items[] = array( 'type' => 'product', 'product' => $product );
+		}
+	}
+	return $items;
+}
+
+/**
+ * Category gift pick, drawn as a product-style card so the row lines up.
+ * Photo: the category thumbnail, else the WooCommerce placeholder.
+ *
+ * @param WP_Term $term
+ */
+function j5_holiday_render_cat_card( $term ) {
+	$link = get_term_link( $term );
+	if ( is_wp_error( $link ) ) {
+		return;
+	}
+	$thumb_id = (int) get_term_meta( $term->term_id, 'thumbnail_id', true );
+	$image    = $thumb_id ? wp_get_attachment_image_url( $thumb_id, 'medium_large' ) : '';
+	if ( ! $image && function_exists( 'wc_placeholder_img_src' ) ) {
+		$image = wc_placeholder_img_src();
+	}
+	?>
+	<article class="j5-prod-card j5-holiday-cat-card">
+		<a href="<?php echo esc_url( $link ); ?>" class="j5-prod-img-wrap">
+			<?php if ( $image ) : ?>
+				<img src="<?php echo esc_url( $image ); ?>" alt="<?php echo esc_attr( $term->name ); ?>" loading="lazy" />
+			<?php endif; ?>
+		</a>
+		<div class="j5-prod-body">
+			<div class="j5-prod-brand">Category</div>
+			<a href="<?php echo esc_url( $link ); ?>" class="j5-prod-name"><?php echo esc_html( $term->name ); ?></a>
+			<div class="j5-prod-price-row">
+				<div class="j5-prod-price"></div>
+				<a href="<?php echo esc_url( $link ); ?>" class="j5-prod-add">Shop category</a>
+			</div>
+		</div>
+	</article>
+	<?php
 }
 
 /* Admin previews are never cached. */
@@ -189,7 +257,7 @@ add_action( 'wp_body_open', function () {
 	}
 	$settings  = j5_holiday_settings();
 	$christmas = 'christmas' === $stage;
-	$has_gifts = $christmas && ! empty( j5_holiday_gift_products() );
+	$has_gifts = $christmas && ! empty( j5_holiday_gift_items() );
 	?>
 	<div class="j5-holiday-bar" data-j5-holiday-bar role="region" aria-label="Holiday message">
 		<svg class="j5-holiday-bar__icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M12 6l-2.5-2M12 6l2.5-2M12 18l-2.5 2M12 18l2.5 2"/></svg>
@@ -215,8 +283,8 @@ function j5_holiday_gift_strip() {
 	if ( 'christmas' !== j5_holiday_stage() || ! function_exists( 'j5_render_product_card' ) ) {
 		return;
 	}
-	$products = j5_holiday_gift_products();
-	if ( empty( $products ) ) {
+	$items = j5_holiday_gift_items();
+	if ( empty( $items ) ) {
 		return;
 	}
 	?>
@@ -229,9 +297,15 @@ function j5_holiday_gift_strip() {
 				</div>
 			</div>
 			<div class="j5-prod-grid">
-				<?php foreach ( $products as $product ) : ?>
-					<?php j5_render_product_card( $product, 'gift' ); ?>
-				<?php endforeach; ?>
+				<?php
+				foreach ( $items as $item ) {
+					if ( 'cat' === $item['type'] ) {
+						j5_holiday_render_cat_card( $item['term'] );
+					} else {
+						j5_render_product_card( $item['product'], 'gift' );
+					}
+				}
+				?>
 			</div>
 		</div>
 	</section>
