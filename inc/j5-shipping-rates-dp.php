@@ -32,6 +32,24 @@
  *   no oversize item when free_excludes_oversize) zeroes the base; surcharges and the oversize
  *   charge still apply.
  *
+ * Distance zones + weight add ons (J5-SHIP-ZONES-1, 2026-12-01, WC_SHIPPING_VERIFY_HANDOFF_1 section 3):
+ *   settings.zones_enabled / zones / weight_addons are stored, returned on GET, and priced HERE,
+ *   inside j5_dp_shipping. No WooCommerce zone per tier and no Flat Rate method is involved.
+ *   Zone: the one whose states contain the destination (US state code; PR, GU, VI, AS, MP match as
+ *   a country or as a US state). No match, or zones off: the standard calculation above.
+ *     flat : zone rate in place of settings.flat
+ *     fee  : zone rate in place of settings.first; each extra source still adds extra_fee
+ *     each : class charges as usual, plus ( zone rate - default_class charge ); the base never
+ *            goes below 0. A cart from the default source alone pays the zone rate.
+ *   Free shipping in a matching zone uses that zone's free_enabled / free_min.
+ *   No category is blocked from free shipping by this code (handoff section 3.6): body armor, like
+ *   anything else, is kept off free shipping only by a DP rate rule with effect exclude_free.
+ *   Weight add on (zones_enabled and weight_addons not empty, any zone and the no-zone case):
+ *   weight in lb of the items still in the calculation picks ONE add on (highest over_lb the
+ *   weight is strictly greater than), added after base, surcharges and oversize. Items with no
+ *   weight count as 0 lb. Not added when the order ships free, when a flat rule set the base, or
+ *   when every item left the calculation through a free rule.
+ *
  * @package J5 Theme
  */
 
@@ -129,6 +147,71 @@ function j5_rates_dp_validate( $body ) {
 		$warnings[] = 'oversize_class "' . $oversize_class . '" has no charge in class_charges: no oversize charge will be added';
 	}
 
+	// J5-SHIP-ZONES-1: distance zones and weight add ons, priced in j5_rates_quote().
+	$zones       = array();
+	$zone_states = array();
+	foreach ( (array) ( $in['zones'] ?? array() ) as $i => $z ) {
+		if ( ! is_array( $z ) ) {
+			$bad[] = 'settings.zones ' . ( $i + 1 ) . ' is not an object';
+			continue;
+		}
+		$zname  = sanitize_text_field( (string) ( $z['name'] ?? '' ) );
+		$zlabel = '' !== $zname ? 'zone "' . $zname . '"' : 'settings.zones ' . ( $i + 1 );
+		$zrate  = j5_rates_money( $z['rate'] ?? null );
+		$zfree  = j5_rates_money( $z['free_min'] ?? null );
+		if ( false === $zrate ) {
+			$bad[] = $zlabel . ': rate is not a decimal like "14.95"';
+			$zrate = null;
+		}
+		if ( false === $zfree ) {
+			$bad[] = $zlabel . ': free_min is not a decimal like "14.95"';
+			$zfree = null;
+		}
+		if ( null === $zrate ) {
+			$bad[] = $zlabel . ': rate is required';
+		}
+		if ( ! empty( $z['free_enabled'] ) && null === $zfree ) {
+			$bad[] = $zlabel . ': free_min is required when free_enabled is true';
+		}
+		$states = array();
+		foreach ( (array) ( $z['states'] ?? array() ) as $st ) {
+			$st = strtoupper( preg_replace( '/[^A-Za-z]/', '', (string) $st ) );
+			if ( '' !== $st ) {
+				$states[] = $st;
+			}
+		}
+		foreach ( $states as $st ) {
+			if ( isset( $zone_states[ $st ] ) ) {
+				$warnings[] = 'state ' . $st . ' is in more than one zone: "' . $zone_states[ $st ] . '" is used';
+			} else {
+				$zone_states[ $st ] = $zname;
+			}
+		}
+		$zones[] = array(
+			'key'          => preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) ( $z['key'] ?? '' ) ),
+			'name'         => $zname,
+			'states'       => array_values( array_unique( $states ) ),
+			'rate'         => j5_rates_money_str( $zrate ),
+			'free_enabled' => ! empty( $z['free_enabled'] ),
+			'free_min'     => j5_rates_money_str( $zfree ),
+		);
+	}
+	$addons = array();
+	foreach ( (array) ( $in['weight_addons'] ?? array() ) as $i => $a ) {
+		$over = is_array( $a ) ? ( $a['over_lb'] ?? null ) : null;
+		$amt  = is_array( $a ) ? j5_rates_money( $a['amount'] ?? null ) : false;
+		if ( ! is_numeric( $over ) || (float) $over < 0 || null === $amt || false === $amt ) {
+			$bad[] = 'settings.weight_addons ' . ( $i + 1 ) . ' needs over_lb (a number, 0 or more) and an amount like "8.00"';
+			continue;
+		}
+		$addons[] = array( 'over_lb' => (float) $over + 0, 'amount' => j5_rates_money_str( $amt ) );
+	}
+	usort( $addons, function ( $x, $y ) { return $x['over_lb'] <=> $y['over_lb']; } );
+	foreach ( $addons as $k => $a ) {
+		// 20.0 -> 20 so the stored value reads the way the DP sent it.
+		$addons[ $k ]['over_lb'] = floor( $a['over_lb'] ) == $a['over_lb'] ? (int) $a['over_lb'] : $a['over_lb'];
+	}
+
 	$settings = array(
 		'mode'                   => $mode,
 		'flat'                   => j5_rates_money_str( $money['flat'] ),
@@ -141,6 +224,9 @@ function j5_rates_dp_validate( $body ) {
 		'class_charges'          => $charges,
 		'default_class'          => '' !== $default_class ? $default_class : null,
 		'oversize_class'         => '' !== $oversize_class ? $oversize_class : null,
+		'zones_enabled'          => ! empty( $in['zones_enabled'] ),
+		'zones'                  => $zones,
+		'weight_addons'          => $addons,
 	);
 
 	$rules = array();
@@ -207,15 +293,19 @@ function j5_rates_dp_rules_resolved() {
 /**
  * The checkout math. Pure apart from the rule matcher, so it can be previewed and tested.
  *
- * @param array $items    each [ 'product_id', 'variation_id', 'class' (slug or ''), 'line_total' ]
+ * @param array $items    each [ 'product_id', 'variation_id', 'class' (slug or ''), 'line_total',
+ *                        'weight_lb' (line weight, 0 when unknown) ]
  * @param array $settings stored settings
  * @param array $rules    resolved rate rules
+ * @param array $dest     [ 'country' => 'US', 'state' => 'IL' ] for zones; empty = no zone
  * @return array|null [ 'cost' => float, 'label' => string, 'lines' => [ why ] ], null when no rate can be given
  */
-function j5_rates_quote( $items, $settings, $rules ) {
+function j5_rates_quote( $items, $settings, $rules, $dest = array() ) {
 	if ( empty( $settings['mode'] ) || ! $items ) {
 		return null;
 	}
+	$zone      = j5_rates_zone_for( $settings, (string) ( $dest['country'] ?? '' ), (string) ( $dest['state'] ?? '' ) );
+	$weight_lb = 0.0;
 	$charges  = (array) ( $settings['class_charges'] ?? array() );
 	$default  = (string) ( $settings['default_class'] ?? '' );
 	$oversize = (string) ( $settings['oversize_class'] ?? '' );
@@ -243,6 +333,7 @@ function j5_rates_quote( $items, $settings, $rules ) {
 		if ( in_array( 'free', $effects, true ) ) {
 			continue;
 		}
+		$weight_lb += max( 0.0, (float) ( $it['weight_lb'] ?? 0 ) ); // free-rule items carry no weight
 		if ( in_array( 'flat', $effects, true ) ) {
 			foreach ( $matched as $r ) {
 				if ( 'flat' === $r['effect'] ) {
@@ -275,12 +366,16 @@ function j5_rates_quote( $items, $settings, $rules ) {
 		$base  = (float) $flat_amt;
 		$why[] = 'flat rule ' . j5_rates_money_str( $base );
 	} elseif ( $has_norm ) {
+		$zrate = $zone ? (float) $zone['rate'] : null;
+		if ( $zone ) {
+			$why[] = 'zone ' . $zone['name'];
+		}
 		if ( 'flat' === $mode ) {
-			$base  = (float) $settings['flat'];
+			$base  = null !== $zrate ? $zrate : (float) $settings['flat'];
 			$why[] = 'flat ' . j5_rates_money_str( $base );
 		} elseif ( 'fee' === $mode ) {
 			$n     = count( $sources );
-			$base  = (float) $settings['first'] + max( 0, $n - 1 ) * (float) ( $settings['extra_fee'] ?? 0 );
+			$base  = ( null !== $zrate ? $zrate : (float) $settings['first'] ) + max( 0, $n - 1 ) * (float) ( $settings['extra_fee'] ?? 0 );
 			$why[] = 'fee: ' . $n . ' source(s) ' . j5_rates_money_str( $base );
 		} else {
 			foreach ( array_keys( $sources ) as $cls ) {
@@ -294,11 +389,20 @@ function j5_rates_quote( $items, $settings, $rules ) {
 				$base += (float) $c;
 				$why[] = $cls . ' ' . j5_rates_money_str( $c );
 			}
+			if ( null !== $zrate ) {
+				// One default-source cart pays the zone rate; other class charges keep their own offsets.
+				$adj   = $zrate - (float) ( $charges[ $default ] ?? 0 );
+				$base  = max( 0.0, $base + $adj );
+				$why[] = 'zone adjustment ' . ( $adj < 0 ? '-' : '' ) . j5_rates_money_str( abs( $adj ) );
+			}
 		}
 	}
 
-	$free = ! empty( $settings['free_enabled'] ) && null !== ( $settings['free_min'] ?? null )
-		&& round( $subtotal, 2 ) >= (float) $settings['free_min']
+	// A matching zone brings its own free shipping switch and minimum.
+	$free_on  = $zone ? ! empty( $zone['free_enabled'] ) : ! empty( $settings['free_enabled'] );
+	$free_min = $zone ? ( $zone['free_min'] ?? null ) : ( $settings['free_min'] ?? null );
+	$free     = $free_on && null !== $free_min
+		&& round( $subtotal, 2 ) >= (float) $free_min
 		&& ! $excl
 		&& ! ( ! empty( $settings['free_excludes_oversize'] ) && $has_over );
 	if ( $free && $base > 0 ) {
@@ -314,6 +418,14 @@ function j5_rates_quote( $items, $settings, $rules ) {
 	if ( $has_over && null !== ( $charges[ $oversize ] ?? null ) ) {
 		$cost += (float) $charges[ $oversize ];
 		$why[] = 'oversize ' . j5_rates_money_str( $charges[ $oversize ] );
+	}
+	// Weight add on: last, and only on a normally priced order (not free, not a flat or free rule price).
+	if ( ! empty( $settings['zones_enabled'] ) && ! empty( $settings['weight_addons'] ) && $has_norm && null === $flat_amt && ! $free ) {
+		$add = j5_rates_weight_addon_amount( $weight_lb, $settings['weight_addons'] );
+		if ( $add > 0 ) {
+			$cost += $add;
+			$why[] = 'weight add on ' . j5_rates_money_str( $add ) . ' (' . round( $weight_lb, 2 ) . ' lb)';
+		}
 	}
 	return array(
 		'cost'  => round( $cost, 2 ),
@@ -335,16 +447,19 @@ function j5_rates_package_items( $package ) {
 			'variation_id' => (int) ( $it['variation_id'] ?? 0 ),
 			'class'        => (string) $p->get_shipping_class(),
 			'line_total'   => (float) ( $it['line_total'] ?? 0 ),
+			'weight_lb'    => j5_rates_product_weight_lb( $p ) * max( 0, (float) ( $it['quantity'] ?? 0 ) ),
 		);
 	}
 	return $items;
 }
 
 /**
- * Quote any list of SKUs without a cart, for checking against the current shipping on the server:
- *   wp eval 'print_r( j5_rates_preview( array( "HES-4400-L" => 1, "SAM-SPLINT" => 2 ) ) );'
+ * Quote any list of SKUs without a cart, for checking against the current shipping on the server.
+ * Changes nothing and needs no zone:
+ *   j5_rates_preview( array( 'HES-4400-L' => 1, 'SAM-SPLINT' => 2 ), array( 'country' => 'US', 'state' => 'IL' ) )
+ * Pass $settings to try a payload that has not been pushed yet (rules still come from the store).
  */
-function j5_rates_preview( $skus ) {
+function j5_rates_preview( $skus, $dest = array(), $settings = null ) {
 	$items = array();
 	foreach ( (array) $skus as $sku => $qty ) {
 		$id = j5_ship_dp_sku_id( $sku );
@@ -352,14 +467,83 @@ function j5_rates_preview( $skus ) {
 		if ( ! $p ) {
 			return 'Unknown SKU ' . $sku;
 		}
+		$qty     = max( 1, (int) $qty );
+		$parent  = $p->get_parent_id() ? $p->get_parent_id() : $p->get_id();
 		$items[] = array(
-			'product_id'   => $p->get_parent_id() ? $p->get_parent_id() : $p->get_id(),
+			'product_id'   => $parent,
 			'variation_id' => $p->get_parent_id() ? $p->get_id() : 0,
 			'class'        => (string) $p->get_shipping_class(),
-			'line_total'   => (float) $p->get_price() * max( 1, (int) $qty ),
+			'line_total'   => (float) $p->get_price() * $qty,
+			'weight_lb'    => j5_rates_product_weight_lb( $p ) * $qty,
 		);
 	}
-	return j5_rates_quote( $items, (array) ( j5_rates_dp_stored()['settings'] ?? array() ), j5_rates_dp_rules_resolved() );
+	return j5_rates_quote( $items, is_array( $settings ) ? $settings : (array) ( j5_rates_dp_stored()['settings'] ?? array() ), j5_rates_dp_rules_resolved(), (array) $dest );
+}
+
+/* ---------------------------------------------------------------- zones + weight add ons (J5-SHIP-ZONES-1) */
+
+/**
+ * The ONE add on for a package weight: the entry with the highest over_lb that the weight is
+ * strictly greater than. Add ons do not stack. Pure, so it can be tested.
+ *
+ * @param float $weight_lb
+ * @param array $addons each [ 'over_lb' => number, 'amount' => "8.00" ]
+ * @return float 0.0 when no band applies
+ */
+function j5_rates_weight_addon_amount( $weight_lb, $addons ) {
+	$best_over = null;
+	$amount    = 0.0;
+	foreach ( (array) $addons as $a ) {
+		if ( ! is_array( $a ) || ! isset( $a['over_lb'], $a['amount'] ) || ! is_numeric( $a['over_lb'] ) ) {
+			continue;
+		}
+		$over = (float) $a['over_lb'];
+		if ( (float) $weight_lb > $over && ( null === $best_over || $over > $best_over ) ) {
+			$best_over = $over;
+			$amount    = (float) $a['amount'];
+		}
+	}
+	return round( $amount, 2 );
+}
+
+/**
+ * One unit's weight in pounds. No weight (none of its own and none from the parent) is 0 lb:
+ * it never causes an add on and never blocks checkout.
+ */
+function j5_rates_product_weight_lb( $product ) {
+	$w = $product instanceof WC_Product ? $product->get_weight() : ''; // a variation falls back to its parent's weight
+	if ( ! is_numeric( $w ) || (float) $w <= 0 ) {
+		return 0.0;
+	}
+	return (float) wc_get_weight( (float) $w, 'lbs' );
+}
+
+/**
+ * The DP zone for a destination, or null (zones off, no match, or outside the US).
+ * PR, GU, VI, AS and MP match whether they arrive as the country or as a US state.
+ */
+function j5_rates_zone_for( $settings, $country, $state ) {
+	if ( empty( $settings['zones_enabled'] ) || empty( $settings['zones'] ) || ! is_array( $settings['zones'] ) ) {
+		return null;
+	}
+	$country = strtoupper( trim( (string) $country ) );
+	$state   = strtoupper( trim( (string) $state ) );
+	if ( in_array( $country, array( 'PR', 'GU', 'VI', 'AS', 'MP' ), true ) ) {
+		$code = $country;
+	} elseif ( 'US' === $country || '' === $country ) {
+		$code = $state;
+	} else {
+		return null;
+	}
+	if ( '' === $code ) {
+		return null;
+	}
+	foreach ( $settings['zones'] as $z ) {
+		if ( is_array( $z ) && null !== ( $z['rate'] ?? null ) && in_array( $code, (array) ( $z['states'] ?? array() ), true ) ) {
+			return $z;
+		}
+	}
+	return null;
 }
 
 /* ---------------------------------------------------------------- REST */
@@ -434,7 +618,7 @@ add_action( 'woocommerce_shipping_init', function () {
 			if ( empty( $stored['settings']['mode'] ) ) {
 				return; // nothing pushed yet: offer no rate rather than $0
 			}
-			$q = j5_rates_quote( j5_rates_package_items( $package ), $stored['settings'], j5_rates_dp_rules_resolved() );
+			$q = j5_rates_quote( j5_rates_package_items( $package ), $stored['settings'], j5_rates_dp_rules_resolved(), (array) ( $package['destination'] ?? array() ) );
 			if ( ! $q ) {
 				return;
 			}
