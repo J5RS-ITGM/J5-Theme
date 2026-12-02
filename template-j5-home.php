@@ -245,6 +245,8 @@ get_header();
 	</div>
 	<!-- === J5-HOME-TRUST-STRIP-END === -->
 
+	<?php if ( function_exists( 'j5_holiday_gift_strip' ) ) { j5_holiday_gift_strip(); } /* J5-HOLIDAY: gift ideas, Christmas stage only */ ?>
+
 	<!-- === J5-HOME-LE-BANNER-START === -->
 	<?php if ( function_exists( 'j5_portal_enabled' ) && j5_portal_enabled() ) : ?>
 	<section class="j5-le-banner">

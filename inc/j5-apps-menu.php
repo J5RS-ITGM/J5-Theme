@@ -51,6 +51,9 @@ add_action( 'admin_menu', function () {
 	if ( function_exists( 'j5_ship_settings_page' ) ) {
 		add_submenu_page( $slug, 'Shipping Restrictions', 'Shipping Restrictions', $cap, 'j5-shipping-restrictions', 'j5_ship_settings_page' );
 	}
+	if ( function_exists( 'j5_holiday_settings_page' ) ) { // J5-HOLIDAY
+		add_submenu_page( $slug, 'Holiday Overlay', 'Holiday Overlay', $cap, 'j5-holiday', 'j5_holiday_settings_page' );
+	}
 }, 9 );
 
 /**

@@ -1,0 +1,213 @@
+/* ============================================================================
+   J5-HOLIDAY (2026-12): holiday overlay. Loaded only while the overlay is on
+   (inc/j5-holiday.php). Body classes: j5-holiday, j5-holiday-christmas or
+   j5-holiday-winter, and j5-holiday-home on the home page.
+   ========================================================================== */
+
+/* --- Header logo, every page: chimney icon + "Rescue Supply" ---------------
+   The real site name stays in the markup; only what is painted changes. */
+body.j5-holiday #j5-site-header .j5-logo { gap: 7px; }
+body.j5-holiday #j5-site-header .j5-logo__mark {
+	width: 46px;
+	height: 47px;
+	margin-top: -6px;
+	border: 0;
+	color: transparent;
+	font-size: 0;
+	background: transparent url('../img/holiday/chimney.png') center / contain no-repeat;
+}
+body.j5-holiday #j5-site-header .j5-logo__wordmark { font-size: 0; }
+body.j5-holiday #j5-site-header .j5-logo__wordmark::after { content: "Rescue Supply"; font-size: 22px; }
+@media (max-width: 768px) {
+	body.j5-holiday #j5-site-header .j5-logo { gap: 6px; }
+	body.j5-holiday #j5-site-header .j5-logo__mark { width: 38px; height: 39px; margin-top: -4px; }
+	body.j5-holiday #j5-site-header .j5-logo__wordmark::after { font-size: 16px; }
+}
+
+/* --- Holiday bar (home page, above the utility bar) ----------------------- */
+.j5-holiday-bar {
+	position: relative;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 6px 18px;
+	padding: 8px 52px 8px 16px;
+	background: #7d1216;
+	color: #f5f1e8;
+	font-family: 'Barlow', system-ui, sans-serif;
+	font-size: 14px;
+	line-height: 1.3;
+}
+.j5-holiday-bar[hidden] { display: none; }
+.j5-holiday-bar__icon { flex: none; }
+.j5-holiday-bar__title,
+.j5-holiday-bar__link,
+.j5-holiday-bar__snow {
+	font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+.j5-holiday-bar__title { font-weight: 600; font-size: 15px; color: #f5f1e8; }
+.j5-holiday-bar__link,
+.j5-holiday-bar__link:visited {
+	font-weight: 700;
+	color: #f5f1e8;
+	text-decoration: none;
+	border-bottom: 1px solid #f5f1e8;
+	padding: 4px 0;
+}
+.j5-holiday-bar__link:hover { color: #fff; border-bottom-color: #fff; }
+.j5-holiday-bar__snow {
+	min-height: 28px;
+	padding: 5px 10px;
+	font-weight: 600;
+	font-size: 13px;
+	line-height: 1.2;
+	color: #f5f1e8;
+	background: transparent;
+	border: 1px solid rgba(245, 241, 232, 0.55);
+	border-radius: 3px;
+	cursor: pointer;
+}
+.j5-holiday-bar__snow:hover { border-color: #f5f1e8; background: rgba(245, 241, 232, 0.08); }
+.j5-holiday-bar__x {
+	position: absolute;
+	right: 6px;
+	top: 50%;
+	transform: translateY(-50%);
+	width: 44px;
+	height: 36px;
+	padding: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: #f5f1e8;
+	background: transparent;
+	border: 0;
+	cursor: pointer;
+}
+.j5-holiday-bar button:focus-visible,
+.j5-holiday-bar a:focus-visible,
+.j5-xmas-control:focus-visible { outline: 3px solid #efd48d; outline-offset: 3px; }
+@media (max-width: 760px) {
+	.j5-holiday-bar { justify-content: flex-start; padding-left: 16px; }
+	.j5-holiday-bar__msg { display: none; }
+}
+
+/* --- Hero layers (home page, both stages): snow + garland ------------------ */
+body.j5-holiday-home .j5-hero { position: relative; overflow: hidden; isolation: isolate; }
+body.j5-holiday-home .j5-hero > .j5-hero-grid { position: relative; z-index: 2; }
+.j5-xmas-snow,
+.j5-xmas-garland { position: absolute; pointer-events: none; }
+.j5-xmas-snow { inset: 0; width: 100%; height: 100%; z-index: 1; }
+.j5-xmas-garland {
+	inset: 0 0 auto;
+	z-index: 3;
+	display: flex;
+	justify-content: center;
+	height: clamp(48px, 5.3vw, 78px);
+	filter: drop-shadow(0 3px 3px rgba(6, 10, 8, 0.66));
+}
+.j5-xmas-swag {
+	position: relative;
+	flex: 0 0 clamp(320px, 34vw, 560px);
+	height: 100%;
+	margin-inline: -2px;
+	background: url('../img/holiday/garland.webp') center / 100% 100% no-repeat;
+}
+.j5-xmas-swag:nth-child(2n) { transform: scaleX(-1); }
+.j5-xmas-swag i {
+	position: absolute;
+	left: var(--x);
+	top: var(--y);
+	width: 2px;
+	height: 2px;
+	border-radius: 50%;
+	transform: translate(-50%, -50%);
+	background: #fff4c7;
+	box-shadow: 0 0 3px 1px var(--glow), 0 0 9px 4px var(--glow);
+	animation: j5-xmas-glimmer var(--period) ease-in-out var(--offset) infinite alternate;
+}
+@keyframes j5-xmas-glimmer { from { opacity: 0.16; } to { opacity: 0.8; } }
+.j5-xmas-quiet .j5-xmas-swag i { animation: none; opacity: 0.4; }
+.j5-hero[data-offscreen] .j5-xmas-swag i { animation-play-state: paused; }
+/* Shown in the hero only when the holiday bar (and its snow switch) is dismissed. */
+.j5-xmas-control {
+	position: absolute;
+	right: clamp(12px, 2vw, 32px);
+	bottom: 20px;
+	z-index: 4;
+	min-height: 38px;
+	padding: 8px 14px;
+	color: #fff;
+	font: 600 14px/1.25 'Barlow', system-ui, sans-serif;
+	border: 1px solid rgba(255, 255, 255, 0.46);
+	border-radius: 24px;
+	background: rgba(19, 23, 28, 0.91);
+	cursor: pointer;
+}
+.j5-xmas-control[hidden] { display: none; }
+@media (max-width: 760px) {
+	.j5-xmas-garland { height: 40px; }
+	.j5-xmas-swag { flex-basis: 290px; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.j5-xmas-swag i { animation: none; opacity: 0.4; }
+}
+
+/* --- Christmas stage hero photo (home page) -------------------------------
+   Replaces the theme's hero photo layers (J5-HERO-PHOTO / J5-HERO-FEATHER in
+   j5-home.css). .j5-hero.j5-hero outranks those selectors. */
+body.j5-holiday-christmas.j5-holiday-home .j5-hero.j5-hero { background: #0b0c0e; }
+body.j5-holiday-christmas.j5-holiday-home .j5-hero.j5-hero::before { display: none; }
+body.j5-holiday-christmas.j5-holiday-home .j5-hero.j5-hero::after {
+	content: "";
+	display: block;
+	position: absolute;
+	z-index: 0;
+	pointer-events: none;
+	-webkit-mask-image: none;
+	mask-image: none;
+}
+@media (min-width: 761px) {
+	body.j5-holiday-christmas.j5-holiday-home .j5-hero.j5-hero::after {
+		/* Photo keeps its full 2:1 height; leave room for the hanging bulbs. */
+		--photo-clearance: max(0px, calc(clamp(48px, 5.3vw, 78px) + 8px - 10%));
+		top: auto;
+		bottom: 0;
+		left: auto;
+		right: max(0px, calc((100% - 1700px) / 2));
+		width: auto;
+		max-width: 100%;
+		height: calc(100% - var(--photo-clearance));
+		aspect-ratio: 2 / 1;
+		background:
+			linear-gradient(90deg, rgba(8, 10, 15, 0.82), rgba(8, 10, 15, 0.41) 34%, transparent 55%) center / 100% 100% no-repeat,
+			url('../img/holiday/hero.webp') right bottom / auto 100% no-repeat;
+		--photo-edge: linear-gradient(90deg, transparent, #000 18%);
+		-webkit-mask-image: var(--photo-edge), linear-gradient(to bottom, transparent, #000 5%);
+		-webkit-mask-composite: source-in;
+		mask-image: var(--photo-edge), linear-gradient(to bottom, transparent, #000 5%);
+		mask-composite: intersect;
+	}
+}
+@media (min-width: 1701px) {
+	body.j5-holiday-christmas.j5-holiday-home .j5-hero.j5-hero::after {
+		--photo-edge: linear-gradient(90deg, transparent, #000 18%, #000 91%, transparent);
+	}
+}
+@media (max-width: 760px) {
+	/* Phones: photo across the top, headline and buttons below it. */
+	body.j5-holiday-christmas.j5-holiday-home .j5-hero.j5-hero { --j5-photo-height: clamp(240px, 58vw, 355px); }
+	body.j5-holiday-christmas.j5-holiday-home .j5-hero.j5-hero::after {
+		inset: 0 0 auto 0;
+		width: auto;
+		height: var(--j5-photo-height);
+		background:
+			linear-gradient(0deg, #0b0c0e, transparent 26%),
+			url('../img/holiday/hero-1000.webp') 68% top / auto 100% no-repeat;
+	}
+	body.j5-holiday-christmas.j5-holiday-home .j5-hero.j5-hero > .j5-hero-grid { padding-top: calc(var(--j5-photo-height) - 10px); }
+	body.j5-holiday-christmas.j5-holiday-home .j5-xmas-control { bottom: auto; top: calc(var(--j5-photo-height) - 46px); }
+}

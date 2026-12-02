@@ -246,6 +246,15 @@ if ( is_admin() ) {
 }
 // === J5-ANNOUNCEMENTS-REQUIRES-END ===
 
+// === J5-HOLIDAY-REQUIRES-START ===
+// Holiday overlay: chimney logo, garland + lights, snow, Christmas hero, gift ideas strip.
+// Off until switched on in J5 Apps > Holiday Overlay; shuts itself off by date. See inc/j5-holiday.php.
+require_once get_stylesheet_directory() . '/inc/j5-holiday.php';
+if ( is_admin() ) {
+	require_once get_stylesheet_directory() . '/inc/j5-holiday-admin.php';
+}
+// === J5-HOLIDAY-REQUIRES-END ===
+
 // === J5-SHIPPING-RESTRICTIONS-REQUIRES-START ===
 require_once get_stylesheet_directory() . '/inc/j5-shipping-restrictions.php';
 require_once get_stylesheet_directory() . '/inc/j5-shipping-rules-dp.php'; // DP-pushed rules + /j5/v1/shipping-rules
