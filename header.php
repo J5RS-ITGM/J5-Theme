@@ -71,8 +71,10 @@ $j5_cart_url    = function_exists( 'wc_get_cart_url' ) ? wc_get_cart_url() : hom
 	<div class="j5-utility-bar">
 		<div class="j5-utility-bar__inner">
 			<div class="j5-utility-bar__left">
+				<?php if ( '' !== trim( (string) $j5_promo ) ) : /* J5-SHIP-RULES-1: no promo text, no truck icon */ ?>
 				<svg class="j5-utility-bar__icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
 				<span><?php echo esc_html( $j5_promo ); ?></span>
+				<?php endif; ?>
 			</div>
 			<div class="j5-utility-bar__right">
 				<a href="<?php echo esc_url( $j5_orders_url ); ?>">Track order</a>

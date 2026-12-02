@@ -388,6 +388,11 @@ add_action( 'woocommerce_check_cart_items', function () {
 		return; // checkout explains it in the payment section (j5_ship_block_message_html()), live as the address changes
 	}
 	foreach ( $violations as $v ) {
+		$custom = j5_ship_custom_block_message( array( $v['product_name'] ), j5_ship_rule_dest_text( $v['rule'] ) );
+		if ( '' !== $custom ) {
+			wc_add_notice( esc_html( $custom ), 'error' );
+			continue;
+		}
 		wc_add_notice(
 			sprintf(
 				/* translators: 1: product 2: destination */
@@ -471,6 +476,11 @@ add_action( 'woocommerce_after_checkout_validation', function ( $data, $errors )
 			continue;
 		}
 		$seen[ $key ] = true;
+		$custom       = j5_ship_custom_block_message( array( $v['product_name'] ), j5_ship_rule_dest_text( $v['rule'] ) );
+		if ( '' !== $custom ) {
+			$errors->add( 'j5_shipping_restricted', esc_html( $custom ) );
+			continue;
+		}
 		$errors->add(
 			'j5_shipping_restricted',
 			sprintf(
@@ -493,6 +503,23 @@ add_action( 'woocommerce_after_checkout_validation', function ( $data, $errors )
  * with every address change (update_order_review). While it shows, the PayPal express button
  * and Place order are hidden (the server-side checkout block still applies either way).
  * ====================================================================== */
+
+/**
+ * Blocked-destination wording from the dealer portal (settings.restriction_message on
+ * /j5/v1/shipping-rates), with {items} and {destination} filled in. '' when the DP sent none,
+ * and the wording in this file is used. J5-SHIP-RULES-1 (2026-12-01).
+ */
+function j5_ship_custom_block_message( $item_names, $destination ) {
+	if ( ! function_exists( 'j5_rates_dp_stored' ) ) {
+		return '';
+	}
+	$msg = (string) ( j5_rates_dp_stored()['settings']['restriction_message'] ?? '' );
+	if ( '' === trim( $msg ) ) {
+		return '';
+	}
+	$names = array_values( array_unique( array_filter( array_map( 'strval', (array) $item_names ) ) ) );
+	return str_replace( array( '{items}', '{destination}' ), array( implode( ', ', $names ), (string) $destination ), $msg );
+}
 
 /** The customer's current destination: shipping address, else billing. */
 function j5_ship_customer_dest() {
@@ -536,7 +563,20 @@ function j5_ship_block_message_html( $violations, $state, $city ) {
 		$remove = ! empty( $v['key'] ) ? ' <a class="j5-ship-block__remove" href="' . esc_url( wc_get_cart_remove_url( $v['key'] ) ) . '">Remove</a>' : '';
 		$list  .= '<li><span>' . esc_html( $v['product_name'] ) . '</span>' . $remove . '</li>';
 	}
-	$n = count( $items );
+	$n      = count( $items );
+	$custom = j5_ship_custom_block_message( wp_list_pluck( $items, 'product_name' ), $where );
+	if ( '' !== $custom ) {
+		// DP wording replaces the title, the reason and the how-to-fix lines. The item list with its
+		// Remove links and the contact line stay, since the customer needs them to finish the order.
+		return '<div class="j5-ship-block" data-j5-ship-block>'
+			. '<div class="j5-ship-block__head" role="alert">'
+				. '<span class="j5-ship-block__icon" aria-hidden="true">!</span>'
+				. '<p class="j5-ship-block__title">' . nl2br( esc_html( $custom ) ) . '</p>'
+			. '</div>'
+			. '<ul class="j5-ship-block__items">' . $list . '</ul>'
+			. '<p class="j5-ship-block__help">Questions? Call <a href="' . esc_url( $tel ) . '">' . esc_html( $phone ) . '</a> or <a href="' . esc_url( home_url( '/contact-us/' ) ) . '">contact us</a>.</p>'
+			. '</div>';
+	}
 	return '<div class="j5-ship-block" data-j5-ship-block>'
 		. '<div class="j5-ship-block__head" role="alert">'
 			. '<span class="j5-ship-block__icon" aria-hidden="true">!</span>' // CSS icon: wp_kses_post (payment.php) strips svg

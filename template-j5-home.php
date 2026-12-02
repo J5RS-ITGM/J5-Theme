@@ -227,11 +227,14 @@ get_header();
 	<!-- === J5-HOME-TRUST-STRIP-START === -->
 	<div class="j5-trust-strip">
 		<div class="j5-container j5-trust-inner">
+			<?php $j5_free_ship_home = function_exists( 'j5_free_ship_home_text' ) ? j5_free_ship_home_text() : 'Free Shipping'; /* J5-SHIP-RULES-1: '' = DP says nothing ships free, hide the item */ ?>
+			<?php if ( '' !== $j5_free_ship_home ) : ?>
 			<div class="j5-trust-item">
 				<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 3h15v13H1z"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg></span>
-				Free Shipping <?php echo esc_html( function_exists( 'j5_free_ship_label' ) ? j5_free_ship_label() : '' ); ?>
+				<?php echo esc_html( $j5_free_ship_home ); ?>
 			</div>
 			<span class="j5-trust-sep">&#9670;</span>
+			<?php endif; ?>
 			<div class="j5-trust-item">
 				<span class="icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.5 9.5 8 11 4.5-1.5 8-6 8-11V5l-8-3z"/><path d="M9 12l2 2 4-4"/></svg></span>
 				Life Safety Guarantee

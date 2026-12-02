@@ -50,6 +50,13 @@
  *   weight count as 0 lb. Not added when the order ships free, when a flat rule set the base, or
  *   when every item left the calculation through a free rule.
  *
+ * Checkout rules (J5-SHIP-RULES-1, 2026-12-01, handoff section 3.7): settings.checkout_rules holds
+ * Eric's switches from the DP. Every default is what this file did before the switch existed, so a
+ * payload without them prices the same. See j5_rates_checkout_rules() for the list. Surcharge rules
+ * carry basis cart | item | qty. settings.promo feeds the header and home page free shipping text
+ * (inc/j5-free-shipping.php); settings.restriction_message replaces the blocked-destination wording
+ * (inc/j5-shipping-restrictions.php).
+ *
  * @package J5 Theme
  */
 
@@ -79,6 +86,36 @@ function j5_rates_money( $v ) {
 /** Money back out as the DP's decimal string. */
 function j5_rates_money_str( $f ) {
 	return null === $f ? null : number_format( (float) $f, 2, '.', '' );
+}
+
+/**
+ * Checkout rule switches with their defaults (the behavior before the switches existed).
+ *   free_waives_oversize     a free order pays no oversize charge
+ *   free_waives_surcharges   a free order pays no surcharge rules
+ *   weight_on_free           the weight add on is charged on an order that ships free
+ *   weight_on_flat           the weight add on is added when a flat rule is in play
+ *   weight_stack             every band passed is added, not only the highest
+ *   free_items_count_weight  items matched by a free rule count toward the weight
+ *   free_items_count_minimum their value counts toward the free shipping subtotal (default true)
+ *   flat_adds_to_zone        a flat rule is added to the base (zone or standard) and does not replace it
+ */
+function j5_rates_checkout_rules( $settings ) {
+	$defaults = array(
+		'free_waives_oversize'     => false,
+		'free_waives_surcharges'   => false,
+		'weight_on_free'           => false,
+		'weight_on_flat'           => false,
+		'weight_stack'             => false,
+		'free_items_count_weight'  => false,
+		'free_items_count_minimum' => true,
+		'flat_adds_to_zone'        => false,
+	);
+	$in  = isset( $settings['checkout_rules'] ) && is_array( $settings['checkout_rules'] ) ? $settings['checkout_rules'] : array();
+	$out = array();
+	foreach ( $defaults as $k => $d ) {
+		$out[ $k ] = array_key_exists( $k, $in ) && null !== $in[ $k ] ? (bool) $in[ $k ] : $d;
+	}
+	return $out;
 }
 
 /**
@@ -212,6 +249,42 @@ function j5_rates_dp_validate( $body ) {
 		$addons[ $k ]['over_lb'] = floor( $a['over_lb'] ) == $a['over_lb'] ? (int) $a['over_lb'] : $a['over_lb'];
 	}
 
+	// J5-SHIP-RULES-1: checkout rule switches, promo text and the blocked-destination message.
+	$cr_in = $in['checkout_rules'] ?? array();
+	if ( ! is_array( $cr_in ) ) {
+		$bad[] = 'settings.checkout_rules must be an object';
+		$cr_in = array();
+	}
+	foreach ( $cr_in as $k => $val ) {
+		if ( null !== $val && ! is_bool( $val ) ) {
+			$bad[] = 'settings.checkout_rules.' . sanitize_key( (string) $k ) . ' must be true or false';
+		}
+	}
+	$checkout_rules = j5_rates_checkout_rules( array( 'checkout_rules' => $cr_in ) );
+
+	$promo = null;
+	if ( isset( $in['promo'] ) ) {
+		if ( ! is_array( $in['promo'] ) ) {
+			$bad[] = 'settings.promo must be an object or null';
+		} else {
+			$pamt = j5_rates_money( $in['promo']['amount'] ?? null );
+			if ( false === $pamt ) {
+				$bad[] = 'settings.promo.amount is not a decimal like "299.00"';
+				$pamt  = null;
+			}
+			$ptext = function ( $v ) {
+				$v = is_string( $v ) ? trim( sanitize_text_field( $v ) ) : '';
+				return '' !== $v ? $v : null;
+			};
+			$promo = array(
+				'header' => $ptext( $in['promo']['header'] ?? null ),
+				'home'   => $ptext( $in['promo']['home'] ?? null ),
+				'amount' => j5_rates_money_str( $pamt ),
+			);
+		}
+	}
+	$restriction_message = isset( $in['restriction_message'] ) && is_string( $in['restriction_message'] ) ? trim( sanitize_textarea_field( $in['restriction_message'] ) ) : '';
+
 	$settings = array(
 		'mode'                   => $mode,
 		'flat'                   => j5_rates_money_str( $money['flat'] ),
@@ -227,6 +300,9 @@ function j5_rates_dp_validate( $body ) {
 		'zones_enabled'          => ! empty( $in['zones_enabled'] ),
 		'zones'                  => $zones,
 		'weight_addons'          => $addons,
+		'checkout_rules'         => $checkout_rules,
+		'promo'                  => $promo,
+		'restriction_message'    => '' !== $restriction_message ? $restriction_message : null,
 	);
 
 	$rules = array();
@@ -243,6 +319,14 @@ function j5_rates_dp_validate( $body ) {
 		$t      = j5_ship_dp_validate_targets( $r, $name, $bad, $warnings );
 		$effect = (string) ( $r['effect'] ?? '' );
 		$amount = null;
+		$basis  = null;
+		if ( 'surcharge' === $effect ) {
+			$basis = isset( $r['basis'] ) && null !== $r['basis'] && '' !== $r['basis'] ? (string) $r['basis'] : 'cart';
+			if ( ! in_array( $basis, array( 'cart', 'item', 'qty' ), true ) ) {
+				$bad[] = $name . ': basis must be cart, item or qty';
+				$basis = 'cart';
+			}
+		}
 		if ( ! in_array( $effect, array( 'surcharge', 'flat', 'exclude_free', 'free' ), true ) ) {
 			$bad[] = $name . ': effect must be surcharge, flat, exclude_free or free';
 		} elseif ( in_array( $effect, array( 'surcharge', 'flat' ), true ) ) {
@@ -261,6 +345,7 @@ function j5_rates_dp_validate( $body ) {
 			'skus'       => $t['skus'],
 			'effect'     => $effect,
 			'amount'     => $amount,
+			'basis'      => $basis,
 		);
 	}
 
@@ -284,6 +369,7 @@ function j5_rates_dp_rules_resolved() {
 			'label'  => (string) ( $r['label'] ?? '' ),
 			'effect' => (string) ( $r['effect'] ?? '' ),
 			'amount' => null === ( $r['amount'] ?? null ) ? null : (float) $r['amount'],
+			'basis'  => in_array( (string) ( $r['basis'] ?? '' ), array( 'item', 'qty' ), true ) ? (string) $r['basis'] : 'cart',
 		) );
 	}
 	$GLOBALS['j5_rates_dp_missing'] = array_values( array_unique( $missing ) );
@@ -294,7 +380,7 @@ function j5_rates_dp_rules_resolved() {
  * The checkout math. Pure apart from the rule matcher, so it can be previewed and tested.
  *
  * @param array $items    each [ 'product_id', 'variation_id', 'class' (slug or ''), 'line_total',
- *                        'weight_lb' (line weight, 0 when unknown) ]
+ *                        'weight_lb' (line weight, 0 when unknown), 'qty' (units, 1 when unknown) ]
  * @param array $settings stored settings
  * @param array $rules    resolved rate rules
  * @param array $dest     [ 'country' => 'US', 'state' => 'IL' ] for zones; empty = no zone
@@ -305,7 +391,9 @@ function j5_rates_quote( $items, $settings, $rules, $dest = array() ) {
 		return null;
 	}
 	$zone      = j5_rates_zone_for( $settings, (string) ( $dest['country'] ?? '' ), (string) ( $dest['state'] ?? '' ) );
+	$cr        = j5_rates_checkout_rules( $settings );
 	$weight_lb = 0.0;
+	$only_free = true; // every item left through a free rule
 	$charges  = (array) ( $settings['class_charges'] ?? array() );
 	$default  = (string) ( $settings['default_class'] ?? '' );
 	$oversize = (string) ( $settings['oversize_class'] ?? '' );
@@ -319,8 +407,7 @@ function j5_rates_quote( $items, $settings, $rules, $dest = array() ) {
 	$why      = array();
 
 	foreach ( $items as $it ) {
-		$subtotal += (float) ( $it['line_total'] ?? 0 );
-		$matched   = array();
+		$matched = array();
 		foreach ( $rules as $r ) {
 			if ( j5_ship_item_matches( $it, $r ) ) {
 				$matched[] = $r;
@@ -331,9 +418,17 @@ function j5_rates_quote( $items, $settings, $rules, $dest = array() ) {
 			$excl = true;
 		}
 		if ( in_array( 'free', $effects, true ) ) {
+			if ( $cr['free_items_count_minimum'] ) {
+				$subtotal += (float) ( $it['line_total'] ?? 0 );
+			}
+			if ( $cr['free_items_count_weight'] ) {
+				$weight_lb += max( 0.0, (float) ( $it['weight_lb'] ?? 0 ) );
+			}
 			continue;
 		}
-		$weight_lb += max( 0.0, (float) ( $it['weight_lb'] ?? 0 ) ); // free-rule items carry no weight
+		$only_free  = false;
+		$subtotal  += (float) ( $it['line_total'] ?? 0 );
+		$weight_lb += max( 0.0, (float) ( $it['weight_lb'] ?? 0 ) );
 		if ( in_array( 'flat', $effects, true ) ) {
 			foreach ( $matched as $r ) {
 				if ( 'flat' === $r['effect'] ) {
@@ -344,7 +439,15 @@ function j5_rates_quote( $items, $settings, $rules, $dest = array() ) {
 		}
 		foreach ( $matched as $r ) {
 			if ( 'surcharge' === $r['effect'] ) {
-				$sur[ $r['id'] . '|' . $r['label'] ] = (float) $r['amount'];
+				$k     = $r['id'] . '|' . $r['label'];
+				$basis = (string) ( $r['basis'] ?? 'cart' );
+				if ( 'item' === $basis ) {
+					$sur[ $k ] = ( $sur[ $k ] ?? 0.0 ) + (float) $r['amount']; // once per matching cart line
+				} elseif ( 'qty' === $basis ) {
+					$sur[ $k ] = ( $sur[ $k ] ?? 0.0 ) + (float) $r['amount'] * max( 1, (int) ( $it['qty'] ?? 1 ) ); // once per unit
+				} else {
+					$sur[ $k ] = (float) $r['amount']; // once per cart
+				}
 			}
 		}
 		$class = '' !== (string) ( $it['class'] ?? '' ) ? (string) $it['class'] : $default;
@@ -359,10 +462,15 @@ function j5_rates_quote( $items, $settings, $rules, $dest = array() ) {
 		$sources[ $default ] = true; // oversize only: still pays one base source
 		$has_norm            = true;
 	}
+	$flat_adds = $cr['flat_adds_to_zone'] && null !== $flat_amt;
+	if ( $flat_adds && ! $has_norm ) {
+		$sources[ $default ] = true; // flat items only, flat added on top: the base is one default source
+		$has_norm            = true;
+	}
 
 	$mode = $settings['mode'];
 	$base = 0.0;
-	if ( null !== $flat_amt ) {
+	if ( null !== $flat_amt && ! $flat_adds ) {
 		$base  = (float) $flat_amt;
 		$why[] = 'flat rule ' . j5_rates_money_str( $base );
 	} elseif ( $has_norm ) {
@@ -398,6 +506,11 @@ function j5_rates_quote( $items, $settings, $rules, $dest = array() ) {
 		}
 	}
 
+	if ( $flat_adds ) {
+		$base += (float) $flat_amt;
+		$why[] = 'flat rule added ' . j5_rates_money_str( $flat_amt );
+	}
+
 	// A matching zone brings its own free shipping switch and minimum.
 	$free_on  = $zone ? ! empty( $zone['free_enabled'] ) : ! empty( $settings['free_enabled'] );
 	$free_min = $zone ? ( $zone['free_min'] ?? null ) : ( $settings['free_min'] ?? null );
@@ -411,17 +524,23 @@ function j5_rates_quote( $items, $settings, $rules, $dest = array() ) {
 	}
 
 	$cost = $base;
-	foreach ( $sur as $k => $amt ) {
-		$cost += $amt;
-		$why[] = 'surcharge ' . substr( $k, strpos( $k, '|' ) + 1 ) . ' ' . j5_rates_money_str( $amt );
+	if ( ! ( $free && $cr['free_waives_surcharges'] ) ) {
+		foreach ( $sur as $k => $amt ) {
+			$cost += $amt;
+			$why[] = 'surcharge ' . substr( $k, strpos( $k, '|' ) + 1 ) . ' ' . j5_rates_money_str( $amt );
+		}
 	}
-	if ( $has_over && null !== ( $charges[ $oversize ] ?? null ) ) {
+	if ( $has_over && null !== ( $charges[ $oversize ] ?? null ) && ! ( $free && $cr['free_waives_oversize'] ) ) {
 		$cost += (float) $charges[ $oversize ];
 		$why[] = 'oversize ' . j5_rates_money_str( $charges[ $oversize ] );
 	}
-	// Weight add on: last, and only on a normally priced order (not free, not a flat or free rule price).
-	if ( ! empty( $settings['zones_enabled'] ) && ! empty( $settings['weight_addons'] ) && $has_norm && null === $flat_amt && ! $free ) {
-		$add = j5_rates_weight_addon_amount( $weight_lb, $settings['weight_addons'] );
+	// Weight add on: last. By default only on a normally priced order; the switches open it up.
+	$weigh = ! empty( $settings['zones_enabled'] ) && ! empty( $settings['weight_addons'] )
+		&& ( ! $free || $cr['weight_on_free'] )
+		&& ( null === $flat_amt || $cr['weight_on_flat'] )
+		&& ( ! $only_free || $cr['free_items_count_weight'] );
+	if ( $weigh ) {
+		$add = j5_rates_weight_addon_amount( $weight_lb, $settings['weight_addons'], $cr['weight_stack'] );
 		if ( $add > 0 ) {
 			$cost += $add;
 			$why[] = 'weight add on ' . j5_rates_money_str( $add ) . ' (' . round( $weight_lb, 2 ) . ' lb)';
@@ -448,6 +567,7 @@ function j5_rates_package_items( $package ) {
 			'class'        => (string) $p->get_shipping_class(),
 			'line_total'   => (float) ( $it['line_total'] ?? 0 ),
 			'weight_lb'    => j5_rates_product_weight_lb( $p ) * max( 0, (float) ( $it['quantity'] ?? 0 ) ),
+			'qty'          => max( 1, (int) ( $it['quantity'] ?? 1 ) ),
 		);
 	}
 	return $items;
@@ -475,6 +595,7 @@ function j5_rates_preview( $skus, $dest = array(), $settings = null ) {
 			'class'        => (string) $p->get_shipping_class(),
 			'line_total'   => (float) $p->get_price() * $qty,
 			'weight_lb'    => j5_rates_product_weight_lb( $p ) * $qty,
+			'qty'          => $qty,
 		);
 	}
 	return j5_rates_quote( $items, is_array( $settings ) ? $settings : (array) ( j5_rates_dp_stored()['settings'] ?? array() ), j5_rates_dp_rules_resolved(), (array) $dest );
@@ -488,22 +609,27 @@ function j5_rates_preview( $skus, $dest = array(), $settings = null ) {
  *
  * @param float $weight_lb
  * @param array $addons each [ 'over_lb' => number, 'amount' => "8.00" ]
+ * @param bool  $stack  true: add every band the weight is strictly greater than
  * @return float 0.0 when no band applies
  */
-function j5_rates_weight_addon_amount( $weight_lb, $addons ) {
+function j5_rates_weight_addon_amount( $weight_lb, $addons, $stack = false ) {
 	$best_over = null;
 	$amount    = 0.0;
+	$total     = 0.0;
 	foreach ( (array) $addons as $a ) {
 		if ( ! is_array( $a ) || ! isset( $a['over_lb'], $a['amount'] ) || ! is_numeric( $a['over_lb'] ) ) {
 			continue;
 		}
 		$over = (float) $a['over_lb'];
-		if ( (float) $weight_lb > $over && ( null === $best_over || $over > $best_over ) ) {
-			$best_over = $over;
-			$amount    = (float) $a['amount'];
+		if ( (float) $weight_lb > $over ) {
+			$total += (float) $a['amount'];
+			if ( null === $best_over || $over > $best_over ) {
+				$best_over = $over;
+				$amount    = (float) $a['amount'];
+			}
 		}
 	}
-	return round( $amount, 2 );
+	return round( $stack ? $total : $amount, 2 );
 }
 
 /**

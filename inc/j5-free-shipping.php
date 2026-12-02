@@ -45,8 +45,40 @@ function j5_free_ship_amount() {
 	return $min > 0 ? '$' . ( floor( $min ) == $min ? number_format( $min ) : number_format( $min, 2 ) ) : '';
 }
 
+/**
+ * Promo text sent by the dealer portal (settings.promo on /j5/v1/shipping-rates), or null when
+ * the DP has sent none. J5-SHIP-RULES-1 (2026-12-01): once the DP sends it, the header bar and
+ * the home page strip take their words and their number from here, not from a WooCommerce
+ * Free Shipping method and not from wording in this file.
+ *   amount null          : nothing ships free on order value, both texts are hidden
+ *   header / home null   : the wording below is kept for that one, with the DP's amount
+ *   {amount} in the text : replaced with the amount as currency
+ */
+function j5_free_ship_dp_promo() {
+	if ( ! function_exists( 'j5_rates_dp_stored' ) ) {
+		return null;
+	}
+	$settings = j5_rates_dp_stored()['settings'] ?? array();
+	return isset( $settings['promo'] ) && is_array( $settings['promo'] ) ? $settings['promo'] : null;
+}
+
+/** DP promo text for 'header' or 'home', '' when hidden. Call only when j5_free_ship_dp_promo() is not null. */
+function j5_free_ship_dp_promo_text( $which, $fallback ) {
+	$promo = j5_free_ship_dp_promo();
+	if ( null === $promo || null === ( $promo['amount'] ?? null ) || '' === (string) $promo['amount'] ) {
+		return '';
+	}
+	$min  = (float) $promo['amount'];
+	$amt  = '$' . ( floor( $min ) == $min ? number_format( $min ) : number_format( $min, 2 ) );
+	$text = isset( $promo[ $which ] ) && '' !== trim( (string) $promo[ $which ] ) ? (string) $promo[ $which ] : $fallback;
+	return str_replace( '{amount}', $amt, $text );
+}
+
 /** Header promo bar text. */
 add_filter( 'j5_shipping_promo', function () {
+	if ( null !== j5_free_ship_dp_promo() ) {
+		return j5_free_ship_dp_promo_text( 'header', 'Free shipping on orders over {amount}' );
+	}
 	$amt = j5_free_ship_amount();
 	return $amt ? "Free shipping on orders over {$amt} · Excludes body armor" : '';
 }, 20 );
@@ -57,6 +89,14 @@ if ( ! function_exists( 'j5_free_ship_label' ) ) {
 		$amt = j5_free_ship_amount();
 		return $amt ? "on orders {$amt}+" : '';
 	}
+}
+
+/** Homepage trust bar: the whole free shipping line. '' hides the item (DP promo with no amount). */
+function j5_free_ship_home_text() {
+	if ( null !== j5_free_ship_dp_promo() ) {
+		return j5_free_ship_dp_promo_text( 'home', 'Free Shipping on orders {amount}+' );
+	}
+	return trim( 'Free Shipping ' . j5_free_ship_label() );
 }
 
 /** Is this product in a category that never ships free? */
