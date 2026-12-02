@@ -199,7 +199,7 @@ function j5_holiday_render_cat_card( $term ) {
 			<a href="<?php echo esc_url( $link ); ?>" class="j5-prod-name"><?php echo esc_html( $term->name ); ?></a>
 			<div class="j5-prod-price-row">
 				<div class="j5-prod-price"></div>
-				<a href="<?php echo esc_url( $link ); ?>" class="j5-prod-add">Shop category</a>
+				<a href="<?php echo esc_url( $link ); ?>" class="j5-prod-add">Shop Category</a>
 			</div>
 		</div>
 	</article>
@@ -266,7 +266,7 @@ add_action( 'wp_body_open', function () {
 			<span class="j5-holiday-bar__msg"><?php echo esc_html( $settings['message'] ); ?></span>
 		<?php endif; ?>
 		<?php if ( $has_gifts ) : ?>
-			<a class="j5-holiday-bar__link" href="#j5-holiday-gifts">Shop gift ideas</a>
+			<a class="j5-holiday-bar__link" href="#j5-holiday-gifts">Shop Gift Ideas</a>
 		<?php endif; ?>
 		<button type="button" class="j5-holiday-bar__x" data-j5-hide-bar aria-label="Dismiss holiday message"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
 	</div>
@@ -292,7 +292,7 @@ function j5_holiday_gift_strip() {
 		<div class="j5-container">
 			<div class="j5-block-head">
 				<div>
-					<h2 class="j5-block-title">Holiday gift <span class="accent">ideas.</span></h2>
+					<h2 class="j5-block-title">Holiday Gift <span class="accent">Ideas.</span></h2>
 				</div>
 			</div>
 			<div class="j5-prod-grid">

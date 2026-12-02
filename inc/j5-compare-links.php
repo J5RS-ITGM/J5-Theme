@@ -76,7 +76,7 @@ function j5_home_compare_feature() {
 	<section class="j5-block j5-block-alt j5-home-compare" aria-labelledby="j5-home-compare-t">
 		<div class="j5-container j5-home-compare__grid">
 			<div class="j5-home-compare__copy">
-				<h2 id="j5-home-compare-t" class="j5-block-title">Compare armor, <span class="accent">side by side.</span></h2>
+				<h2 id="j5-home-compare-t" class="j5-block-title">Compare Armor, <span class="accent">Side by Side.</span></h2>
 				<p class="j5-home-compare__desc">A resource for anyone buying armor, not a sales pitch. We compiled the specs straight from each manufacturer's spec sheet, including many brands we don't sell. Filter by threat level, NIJ certification, cut and weight, open any plate to see its spec sheet, then line them up and compare up to six at a time.</p>
 				<ul class="j5-home-compare__list">
 					<li><?php echo $check; ?>Hesco, HighCom, RMA, LTC, USI, Safariland and many more</li>
@@ -85,8 +85,8 @@ function j5_home_compare_feature() {
 					<li><?php echo $check; ?>See each manufacturer's spec sheet. If we don't have the sheet, the plate isn't in this tool</li>
 				</ul>
 				<div class="j5-home-compare__ctas">
-					<a href="<?php echo esc_url( $url ); ?>" class="j5-btn j5-btn-primary">Compare plates <span class="arrow">&rarr;</span></a>
-					<?php if ( $guide ) : ?><a href="<?php echo esc_url( $guide ); ?>" class="j5-btn j5-btn-ghost">HESCO plates guide</a><?php endif; ?>
+					<a href="<?php echo esc_url( $url ); ?>" class="j5-btn j5-btn-primary">Compare Plates <span class="arrow">&rarr;</span></a>
+					<?php if ( $guide ) : ?><a href="<?php echo esc_url( $guide ); ?>" class="j5-btn j5-btn-ghost">HESCO Plates Guide</a><?php endif; ?>
 				</div>
 				<p class="j5-home-compare__note">Plates are live. Helmets, soft armor and ballistic shields are coming soon.<?php if ( $nij ) : ?> <a href="<?php echo esc_url( $nij ); ?>">What NIJ levels mean</a><?php endif; ?></p>
 			</div>

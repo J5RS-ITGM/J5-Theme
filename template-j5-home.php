@@ -167,7 +167,7 @@ get_header();
 						<div class="j5-hero-cap-label">USA-Made<br/>Body Armor</div>
 					</div>
 					<div class="j5-hero-cap">
-						<svg class="j5-hero-cap-icon" viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v14"/><path d="M7 5v14"/><path d="M11 5v14"/><path d="M15 5v14"/><path d="M18 5v14"/><path d="M21 5v14"/></svg>
+						<svg class="j5-hero-cap-icon" viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>
 						<div class="j5-hero-cap-label">Accurate Armor<br/>Inventory</div>
 					</div>
 					<div class="j5-hero-cap">
@@ -303,7 +303,7 @@ get_header();
 		<div class="j5-container">
 			<div class="j5-block-head">
 				<div>
-					<h2 class="j5-block-title">New <span class="accent">arrivals.</span></h2>
+					<h2 class="j5-block-title">New <span class="accent">Arrivals.</span></h2>
 				</div>
 				<a href="<?php echo esc_url( add_query_arg( 'orderby', 'date', $j5_shop_url ) ); ?>" class="j5-btn j5-btn-ghost">View All New <span class="arrow">&rarr;</span></a>
 			</div>
@@ -323,7 +323,7 @@ get_header();
 		<div class="j5-container">
 			<div class="j5-block-head">
 				<div>
-					<h2 class="j5-block-title">Best <span class="accent">sellers.</span></h2>
+					<h2 class="j5-block-title">Best <span class="accent">Sellers.</span></h2>
 				</div>
 				<a href="<?php echo esc_url( add_query_arg( 'orderby', 'popularity', $j5_shop_url ) ); ?>" class="j5-btn j5-btn-ghost">View All Best Sellers <span class="arrow">&rarr;</span></a>
 			</div>
@@ -342,7 +342,7 @@ get_header();
 		<div class="j5-container">
 			<div class="j5-block-head">
 				<div>
-					<h2 class="j5-block-title">Build it with <span class="accent">us.</span></h2>
+					<h2 class="j5-block-title">Build It With <span class="accent">Us.</span></h2>
 				</div>
 				<p class="j5-block-desc">Custom kit packing, embroidery, FFL transfers, and quotes for complex orders. Tell us what you need and we'll get it done.</p>
 			</div>
@@ -411,7 +411,7 @@ get_header();
 		<div class="j5-container">
 			<div class="j5-block-head">
 				<div>
-					<h2 class="j5-block-title">What our <span class="accent">customers</span> are saying.</h2>
+					<h2 class="j5-block-title">What Our <span class="accent">Customers</span> Are Saying.</h2>
 					<div class="j5-testi-meta">
 						<span class="j5-testi-stars" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
 						<span class="j5-testi-rating">5.0</span>
@@ -498,7 +498,7 @@ get_header();
 	<!-- === J5-HOME-NEWSLETTER-START === -->
 	<section class="j5-news">
 		<div class="j5-container j5-news-inner">
-			<h2 class="j5-news-title">Don't miss <span class="gold">the drop.</span></h2>
+			<h2 class="j5-news-title">Don't Miss <span class="gold">the Drop.</span></h2>
 			<p>New product launches, clearance lists, member pricing alerts, and occasional educational articles. No spam &mdash; we hate it too.</p>
 			<form class="j5-news-form" action="#" method="post" onsubmit="event.preventDefault(); alert('Hook this up to your mailing list provider.');">
 				<input type="email" name="email" placeholder="your@email.com" required />
