@@ -254,7 +254,7 @@ $j5n_no    = '<span class="j5nij-no" role="img" aria-label="Not tested">&ndash;<
 
 get_header();
 ?>
-<main id="primary" class="site-main j5nij">
+<div id="primary" class="site-main j5nij"><?php /* header.php already opens the page main element; only one per page */ ?>
 	<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
 		<linearGradient id="j5nij-g-brass" x1="0" x2="1"><stop offset="0" stop-color="#5a4218"/><stop offset=".3" stop-color="#e9c97c"/><stop offset=".55" stop-color="#c49a48"/><stop offset="1" stop-color="#4e3914"/></linearGradient>
 		<linearGradient id="j5nij-g-steel" x1="0" x2="1"><stop offset="0" stop-color="#2e302a"/><stop offset=".3" stop-color="#8f937c"/><stop offset=".55" stop-color="#62664f"/><stop offset="1" stop-color="#26281f"/></linearGradient>
@@ -374,7 +374,7 @@ get_header();
 				<figcaption>Speeds are NIJ 0123.00 reference velocities. Old Level IV was tested with the same .30-06 M2 AP round as RF3.</figcaption>
 			</figure>
 
-			<h3 class="j5nij-h3">RF1 (Formerly NIJ Level 3 / Level III)</h3>
+			<h3 class="j5nij-h3">NIJ RF1 (Formerly NIJ Level 3 / Level III)</h3>
 			<p>RF1 keeps the 7.62x51mm M80 round from Level III and adds 7.62x39mm mild steel core (the common AK round) and fast 5.56mm M193. Some plates sold as Level III over the years were never designed for those two threats. RF1 closes that gap.</p>
 
 			<h3 class="j5nij-h3">NIJ RF2 (New)</h3>
@@ -465,6 +465,6 @@ get_header();
 		</div>
 	</section>
 
-</main>
+</div>
 <?php
 get_footer();
