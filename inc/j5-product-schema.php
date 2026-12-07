@@ -620,6 +620,21 @@ function j5_schema_rewrite_node( $node, $product ) {
 	if ( function_exists( 'j5_spec_tables_merge_props' ) ) {
 		$node = j5_spec_tables_merge_props( $node, $product );
 	}
+	// Quote-only products hide their price on the page, so the markup must not
+	// carry one either (Google requires markup to match visible content). Keep
+	// a plain Product: identifiers, description and Rank Math's rating/reviews,
+	// no offers. Without reviews Search Console lists these as invalid product
+	// snippets; that is expected, since no price can be shown anyway.
+	if ( function_exists( 'j5_quote_mode' ) && 'only' === j5_quote_mode( $product ) ) {
+		unset( $node['offers'], $node['hasVariant'], $node['variesBy'], $node['productGroupID'] );
+		$node['@type'] = 'Product';
+		$node          = j5_schema_identifiers( $node, $product, j5_schema_brand( $product ) );
+		$desc          = j5_schema_description( $node, $product );
+		if ( '' !== $desc ) {
+			$node['description'] = $desc;
+		}
+		return $node;
+	}
 	if ( $product->is_type( 'variable' ) ) {
 		return j5_schema_product_group( $node, $product );
 	}
