@@ -57,6 +57,19 @@
  * (inc/j5-free-shipping.php); settings.restriction_message replaces the blocked-destination wording
  * (inc/j5-shipping-restrictions.php).
  *
+ * Expedited option (J5-SHIP-EXPEDITED-1, 2026-12-07, WC_EXPEDITED_OPTION_CONTRACT_1):
+ *   settings.expedited { enabled, label, note, per item|order, manufacturers, skus, tiers[] } adds a
+ *   SECOND rate from j5_dp_shipping beside the standard one when: enabled, a cart line's SKU (its own
+ *   or its parent's) is in skus, and the destination state is in a tier. Cost = tier price x the units
+ *   of matching lines (per item) or the tier price once (per order). It replaces the whole shipping
+ *   charge for the order: no standard rate, sources, oversize, surcharges, zones or weight add ons, and
+ *   free shipping never makes it free. Offered only when the standard rate is offered too, so a
+ *   misconfigured standard rate never leaves a customer with only the paid option. Rate id
+ *   j5_dp_shipping:<instance>:j5_expedited; the order's shipping line carries meta _j5_rate_id and
+ *   _j5_rate_type = expedited (WooCommerce does not store the rate id itself on the order).
+ *   Key absent from the payload = disabled, and nothing is stored for it (so older pushes hash the same).
+ *   j5_rates_expedited_preview( array( 'SKU' => qty ), array( 'country' => 'US', 'state' => 'IL' ) ) checks it.
+ *
  * @package J5 Theme
  */
 
@@ -285,6 +298,12 @@ function j5_rates_dp_validate( $body ) {
 	}
 	$restriction_message = isset( $in['restriction_message'] ) && is_string( $in['restriction_message'] ) ? trim( sanitize_textarea_field( $in['restriction_message'] ) ) : '';
 
+	// J5-SHIP-EXPEDITED-1: second, faster rate for chosen manufacturers' SKUs, priced by state tier.
+	$expedited = null;
+	if ( array_key_exists( 'expedited', $in ) && null !== $in['expedited'] ) {
+		$expedited = j5_rates_expedited_validate( $in['expedited'], $bad, $warnings );
+	}
+
 	$settings = array(
 		'mode'                   => $mode,
 		'flat'                   => j5_rates_money_str( $money['flat'] ),
@@ -304,6 +323,9 @@ function j5_rates_dp_validate( $body ) {
 		'promo'                  => $promo,
 		'restriction_message'    => '' !== $restriction_message ? $restriction_message : null,
 	);
+	if ( null !== $expedited ) {
+		$settings['expedited'] = $expedited;
+	}
 
 	$rules = array();
 	foreach ( $body['rules'] as $i => $r ) {
@@ -672,6 +694,221 @@ function j5_rates_zone_for( $settings, $country, $state ) {
 	return null;
 }
 
+/* ---------------------------------------------------------------- expedited option (J5-SHIP-EXPEDITED-1) */
+
+/** Validate settings.expedited. Adds to $bad / $warnings; returns the normalized array to store. */
+function j5_rates_expedited_validate( $e, &$bad, &$warnings ) {
+	if ( ! is_array( $e ) ) {
+		$bad[] = 'settings.expedited must be an object or null';
+		return null;
+	}
+	$enabled = ! empty( $e['enabled'] );
+	$text    = function ( $v ) {
+		$v = is_string( $v ) ? trim( sanitize_text_field( $v ) ) : '';
+		return '' !== $v ? $v : null;
+	};
+	$per = isset( $e['per'] ) && null !== $e['per'] ? (string) $e['per'] : null;
+	if ( null !== $per && ! in_array( $per, array( 'item', 'order' ), true ) ) {
+		$bad[] = 'settings.expedited.per must be item or order (got "' . $per . '")';
+	}
+	$makers = array();
+	foreach ( (array) ( $e['manufacturers'] ?? array() ) as $m ) {
+		$m = $text( $m );
+		if ( null !== $m ) {
+			$makers[] = $m;
+		}
+	}
+	$skus = array();
+	foreach ( (array) ( $e['skus'] ?? array() ) as $sku ) {
+		$sku = is_scalar( $sku ) ? trim( (string) $sku ) : '';
+		if ( '' !== $sku ) {
+			$skus[] = $sku;
+		}
+	}
+	$skus  = array_values( array_unique( $skus ) );
+	$tiers = array();
+	$seen  = array();
+	foreach ( (array) ( $e['tiers'] ?? array() ) as $i => $t ) {
+		if ( ! is_array( $t ) ) {
+			$bad[] = 'settings.expedited.tiers ' . ( $i + 1 ) . ' is not an object';
+			continue;
+		}
+		$tname  = sanitize_text_field( (string) ( $t['name'] ?? '' ) );
+		$tlabel = '' !== $tname ? 'expedited tier "' . $tname . '"' : 'settings.expedited.tiers ' . ( $i + 1 );
+		$price  = j5_rates_money( $t['price'] ?? null );
+		if ( null === $price || false === $price ) {
+			$bad[] = $tlabel . ': price is required, a decimal like "32.95"';
+			$price = null;
+		}
+		$states = array();
+		foreach ( (array) ( $t['states'] ?? array() ) as $st ) {
+			$st = strtoupper( preg_replace( '/[^A-Za-z]/', '', (string) $st ) );
+			if ( '' === $st ) {
+				continue;
+			}
+			if ( isset( $seen[ $st ] ) ) {
+				$warnings[] = 'state ' . $st . ' is in more than one expedited tier: "' . $seen[ $st ] . '" is used';
+				continue;
+			}
+			$seen[ $st ] = '' !== $tname ? $tname : (string) ( $i + 1 );
+			$states[]    = $st;
+		}
+		$tiers[] = array(
+			'key'    => preg_replace( '/[^A-Za-z0-9_\-]/', '', (string) ( $t['key'] ?? '' ) ),
+			'name'   => $tname,
+			'states' => $states,
+			'price'  => j5_rates_money_str( $price ),
+		);
+	}
+	$label = $text( $e['label'] ?? null );
+	if ( $enabled ) {
+		if ( null === $label ) {
+			$bad[] = 'settings.expedited.label is required when expedited is enabled';
+		}
+		if ( null === $per ) {
+			$bad[] = 'settings.expedited.per is required when expedited is enabled (item or order)';
+		}
+		if ( ! $skus ) {
+			$warnings[] = 'expedited is enabled but skus is empty: the option will not show';
+		}
+		if ( ! $tiers ) {
+			$warnings[] = 'expedited is enabled but has no tiers: the option will not show';
+		}
+	}
+	return array(
+		'enabled'       => $enabled,
+		'label'         => $label,
+		'note'          => $text( $e['note'] ?? null ),
+		'per'           => $per,
+		'manufacturers' => $makers,
+		'skus'          => $skus,
+		'tiers'         => $tiers,
+	);
+}
+
+/** The expedited tier for a destination, or null. Same state rules as zones (US state or PR/GU/VI/AS/MP). */
+function j5_rates_expedited_tier( $exp, $country, $state ) {
+	$country = strtoupper( trim( (string) $country ) );
+	$state   = strtoupper( trim( (string) $state ) );
+	if ( in_array( $country, array( 'PR', 'GU', 'VI', 'AS', 'MP' ), true ) ) {
+		$code = $country;
+	} elseif ( 'US' === $country || '' === $country ) {
+		$code = $state;
+	} else {
+		return null;
+	}
+	if ( '' === $code ) {
+		return null;
+	}
+	foreach ( (array) ( $exp['tiers'] ?? array() ) as $t ) {
+		if ( is_array( $t ) && null !== ( $t['price'] ?? null ) && in_array( $code, (array) ( $t['states'] ?? array() ), true ) ) {
+			return $t;
+		}
+	}
+	return null;
+}
+
+/**
+ * The expedited rate for a cart. Pure, so it can be previewed and tested.
+ *
+ * @param array $lines    each [ 'skus' => [ own SKU, parent SKU ], 'qty' => units ]
+ * @param array $settings stored settings
+ * @param array $dest     [ 'country' => 'US', 'state' => 'IL' ]
+ * @return array|null [ 'cost', 'label', 'note', 'tier', 'units' ] or null when not offered
+ */
+function j5_rates_expedited_quote( $lines, $settings, $dest ) {
+	$exp = $settings['expedited'] ?? null;
+	if ( ! is_array( $exp ) || empty( $exp['enabled'] ) || empty( $exp['label'] ) || empty( $exp['skus'] ) ) {
+		return null;
+	}
+	$tier = j5_rates_expedited_tier( $exp, (string) ( $dest['country'] ?? '' ), (string) ( $dest['state'] ?? '' ) );
+	if ( ! $tier ) {
+		return null;
+	}
+	$want  = array_flip( array_map( 'strtolower', (array) $exp['skus'] ) );
+	$units = 0;
+	foreach ( (array) $lines as $l ) {
+		foreach ( (array) ( $l['skus'] ?? array() ) as $sku ) {
+			if ( '' !== (string) $sku && isset( $want[ strtolower( (string) $sku ) ] ) ) {
+				$units += max( 1, (int) ( $l['qty'] ?? 1 ) );
+				break;
+			}
+		}
+	}
+	if ( ! $units ) {
+		return null;
+	}
+	$price = (float) $tier['price'];
+	return array(
+		'cost'  => round( 'item' === ( $exp['per'] ?? '' ) ? $price * $units : $price, 2 ),
+		'label' => (string) $exp['label'],
+		'note'  => (string) ( $exp['note'] ?? '' ),
+		'tier'  => (string) ( '' !== (string) ( $tier['name'] ?? '' ) ? $tier['name'] : ( $tier['key'] ?? '' ) ),
+		'units' => $units,
+	);
+}
+
+/** Cart package -> lines for j5_rates_expedited_quote(). A variation matches on its own SKU or its parent's. */
+function j5_rates_expedited_lines( $package ) {
+	$lines = array();
+	foreach ( (array) ( $package['contents'] ?? array() ) as $it ) {
+		$p = isset( $it['data'] ) && $it['data'] instanceof WC_Product ? $it['data'] : null;
+		if ( ! $p || ! $p->needs_shipping() ) {
+			continue;
+		}
+		$skus = array( (string) $p->get_sku() );
+		if ( $p->get_parent_id() ) {
+			$parent = wc_get_product( $p->get_parent_id() );
+			if ( $parent ) {
+				$skus[] = (string) $parent->get_sku();
+			}
+		}
+		$lines[] = array( 'skus' => array_values( array_unique( array_filter( $skus, 'strlen' ) ) ), 'qty' => max( 1, (int) ( $it['quantity'] ?? 1 ) ) );
+	}
+	return $lines;
+}
+
+/**
+ * Check the expedited rate from the server without a cart. Changes nothing:
+ *   wp eval 'print_r( j5_rates_expedited_preview( array( "4403MC-SAPI-L" => 2 ), array( "country" => "US", "state" => "IL" ) ) );'
+ */
+function j5_rates_expedited_preview( $skus, $dest = array(), $settings = null ) {
+	$lines = array();
+	foreach ( (array) $skus as $sku => $qty ) {
+		$id = j5_ship_dp_sku_id( $sku );
+		$p  = $id ? wc_get_product( $id ) : null;
+		if ( ! $p ) {
+			return 'Unknown SKU ' . $sku;
+		}
+		$own    = array( (string) $p->get_sku() );
+		$parent = $p->get_parent_id() ? wc_get_product( $p->get_parent_id() ) : null;
+		if ( $parent ) {
+			$own[] = (string) $parent->get_sku();
+		}
+		$lines[] = array( 'skus' => array_filter( $own, 'strlen' ), 'qty' => max( 1, (int) $qty ) );
+	}
+	$q = j5_rates_expedited_quote( $lines, is_array( $settings ) ? $settings : (array) ( j5_rates_dp_stored()['settings'] ?? array() ), (array) $dest );
+	return $q ? $q : 'Not offered (disabled, no matching SKU, or the state is in no tier)';
+}
+
+/** The note under the expedited rate, in the cart and at checkout. */
+add_action( 'woocommerce_after_shipping_rate', function ( $method ) {
+	if ( ! $method instanceof WC_Shipping_Rate || 'j5_dp_shipping' !== $method->get_method_id() ) {
+		return;
+	}
+	$meta = $method->get_meta_data();
+	if ( 'expedited' !== ( $meta['_j5_rate_type'] ?? '' ) || empty( $meta['_j5_note'] ) ) {
+		return;
+	}
+	echo '<span class="j5-ship-note" style="display:block;font-size:13px;line-height:1.4;opacity:.8;margin-top:2px">' . esc_html( $meta['_j5_note'] ) . '</span>';
+} );
+
+/** The rate id is not stored on the order by WooCommerce: keep it on the shipping line for the DP. Hide the note there. */
+add_filter( 'woocommerce_hidden_order_itemmeta', function ( $hidden ) {
+	$hidden[] = '_j5_note';
+	return $hidden;
+} );
+
 /* ---------------------------------------------------------------- REST */
 
 add_action( 'rest_api_init', function () {
@@ -755,6 +992,24 @@ add_action( 'woocommerce_shipping_init', function () {
 				'package'   => $package,
 				'meta_data' => array( '_j5_rate_breakdown' => implode( '; ', $q['lines'] ) ),
 			) );
+
+			// J5-SHIP-EXPEDITED-1: second rate, added after the standard one so standard stays the default pick.
+			$x = j5_rates_expedited_quote( j5_rates_expedited_lines( $package ), $stored['settings'], (array) ( $package['destination'] ?? array() ) );
+			if ( $x ) {
+				$rid = $this->get_rate_id( 'j5_expedited' );
+				$this->add_rate( array(
+					'id'        => $rid,
+					'label'     => $x['label'],
+					'cost'      => $x['cost'],
+					'package'   => $package,
+					'meta_data' => array(
+						'_j5_rate_type'      => 'expedited',
+						'_j5_rate_id'        => $rid,
+						'_j5_rate_breakdown' => 'expedited ' . $x['tier'] . ': ' . ( 'item' === ( $stored['settings']['expedited']['per'] ?? '' ) ? $x['units'] . ' item(s)' : 'per order' ) . ' ' . j5_rates_money_str( $x['cost'] ),
+						'_j5_note'           => $x['note'],
+					),
+				) );
+			}
 		}
 	}
 } );
