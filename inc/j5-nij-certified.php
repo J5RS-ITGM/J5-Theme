@@ -21,6 +21,7 @@
  *   j5_render_nij_certified_tag()        product page tag, next to the LE Only line
  *   card badge                           via the j5_product_card_badges filter
  *   shop filter                          ?nij=yes (meta query), rendered in the sidebar
+ *   j5_nij_cpl_html( $product )          NIJ CPL listing line + verify link (_j5_nij_cpl)
  *
  * @package astra-child
  */
@@ -62,6 +63,51 @@ function j5_render_nij_certified_tag( $product ) {
 		<span class="j5-nij__body">On the NIJ Compliant Products List for its stated standard.</span>
 	</div>
 	<?php
+}
+
+/* -------------------------------------------------------------------------
+ * NIJ Compliant Products List entry (DP 2026-12-07)
+ *
+ *   _j5_nij_cpl   JSON {"url","listee","model","level","standard","status"}
+ *                 or "" when there is nothing to show (parent product)
+ *
+ * The DP only sends this for plates whose claim is Certified and that are on
+ * the NIJ list as Active or Inactive, and clears it on the next push when that
+ * stops being true. The theme renders it as sent: the link is {url} exactly,
+ * never built from the other fields. Missing / empty / bad JSON / no http(s)
+ * url / any display field empty renders nothing. status is not printed.
+ * Shown in the Ballistics tab next to the NIJ protection level, and under the
+ * rating line in the [j5_threat_matrix] shortcode (inc/j5-threat-matrix.php).
+ * ----------------------------------------------------------------------- */
+
+const J5_NIJ_CPL_META = '_j5_nij_cpl';
+
+/** Decoded CPL entry, or null. */
+function j5_nij_cpl( $product ) {
+	$product = $product instanceof WC_Product ? $product : wc_get_product( $product );
+	if ( ! $product ) return null;
+	$id  = $product->get_parent_id() ? $product->get_parent_id() : $product->get_id();
+	$raw = get_post_meta( $id, J5_NIJ_CPL_META, true );
+	if ( ! is_string( $raw ) || '' === trim( $raw ) ) return null;
+	$cpl = json_decode( $raw, true );
+	if ( JSON_ERROR_NONE !== json_last_error() || ! is_array( $cpl ) ) return null;
+	$out = array();
+	foreach ( array( 'url', 'listee', 'model', 'level', 'standard' ) as $k ) {
+		$v = $cpl[ $k ] ?? null;
+		if ( ! is_scalar( $v ) || '' === trim( (string) $v ) ) return null;
+		$out[ $k ] = trim( (string) $v );
+	}
+	if ( ! preg_match( '#^https?://#i', $out['url'] ) ) return null;
+	return $out;
+}
+
+/** "NIJ Certified. Listed as … Verify on the NIJ Compliant Products List". Empty string when there is no entry. */
+function j5_nij_cpl_html( $product ) {
+	$cpl = j5_nij_cpl( $product );
+	if ( ! $cpl ) return '';
+	$text = sprintf( 'NIJ Certified. Listed as %s by %s, Level %s, NIJ Standard %s.', $cpl['model'], $cpl['listee'], $cpl['level'], $cpl['standard'] );
+	return '<p class="j5-nij-cpl">' . esc_html( $text )
+		. ' <a class="j5-nij-cpl__link" href="' . esc_url( $cpl['url'], array( 'http', 'https' ) ) . '" target="_blank" rel="noopener">Verify on the NIJ Compliant Products List</a></p>';
 }
 
 /** Card badge (shop grid, category, brand, related). Sits after LE ONLY when both apply. */

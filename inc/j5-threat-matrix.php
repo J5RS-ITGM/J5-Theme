@@ -29,6 +29,15 @@
  * Warranty). Shown as a small list under the size table. Labels the product's
  * Technical Specifications block already lists are skipped, so nothing shows twice.
  *
+ * No shot counts (DP 2026-12-07): when the spec has "no_shot_counts": true the
+ * maker lists rounds without shot counts. Threat "shots" may be empty; the
+ * matrix renders as a list of rated rounds (round, core, ft/s, grouped under the
+ * NIJ test round / special threats headers) with no per-size columns and no
+ * 0, dash or blank count. Key absent renders exactly as before.
+ *
+ * NIJ CPL (DP 2026-12-07): _j5_nij_cpl, when set, prints a "Listed as …" line
+ * with a verify link next to the NIJ rating (see inc/j5-nij-certified.php).
+ *
  * Tables carry class j5-xh: hover (or tap) cross-highlights the row and column
  * (assets/js/j5-shop.js section 9, assets/css/j5-shop.css J5-TABLE-XHAIR-1).
  *
@@ -70,6 +79,27 @@ function j5tm_v( $v ) {
 
 function j5tm_norm( $s ) {
 	return strtolower( preg_replace( '/[\s\-_]+/', '', (string) $s ) );
+}
+
+/**
+ * DP 2026-12-07: "no_shot_counts": true means the maker's spec sheet lists the
+ * rounds the plate stops but gives no shot counts. The matrix then drops the
+ * per-size shot columns and shows only round, core, ft/s and the NIJ test
+ * round grouping. Key absent (or false) renders as before.
+ */
+function j5tm_no_shots( $spec ) {
+	return is_array( $spec ) && true === filter_var( $spec['no_shot_counts'] ?? false, FILTER_VALIDATE_BOOLEAN );
+}
+
+/** Matrix caption. No model prefix in the shortcode block. */
+function j5tm_matrix_caption( $spec, $model = '' ) {
+	$tail = j5tm_no_shots( $spec ) ? 'ounds the plate is rated to stop' : 'ounds tested and shots stopped per plate';
+	return ( '' !== $model ? $model . ': r' : 'R' ) . $tail;
+}
+
+/** NIJ CPL listing line (inc/j5-nij-certified.php, meta _j5_nij_cpl). Empty when none. */
+function j5tm_cpl_html( $product ) {
+	return function_exists( 'j5_nij_cpl_html' ) ? j5_nij_cpl_html( $product ) : '';
 }
 
 /**
@@ -158,6 +188,7 @@ function j5tm_render( $product ) {
 	foreach ( $threats as $t ) {
 		foreach ( (array) ( $t['shots'] ?? array() ) as $p => $n ) { $p = (string) $p; if ( '' !== $p && ! in_array( $p, $parts, true ) ) $parts[] = $p; }
 	}
+	if ( j5tm_no_shots( $spec ) ) $parts = array(); // rated rounds only, no per-size shot columns
 
 	$base    = array_values( array_filter( $threats, function ( $t ) { return ! empty( $t['base'] ); } ) );
 	$special = array_values( array_filter( $threats, function ( $t ) { return empty( $t['base'] ); } ) );
@@ -176,6 +207,7 @@ function j5tm_render( $product ) {
 				<?php endif; ?>
 			</p>
 		<?php endif; ?>
+		<?php echo j5tm_cpl_html( $product ); // escaped inside ?>
 		<?php
 		$facts = array();
 		if ( '' !== j5tm_v( $spec['thickness_in'] ?? null ) ) $facts[] = 'Thickness: ' . j5tm_v( $spec['thickness_in'] ) . ' in';
@@ -210,7 +242,7 @@ function j5tm_render( $product ) {
 		<?php if ( $threats ) : ?>
 			<div class="j5tm__scroll">
 				<table class="j5tm__t j5tm__matrix j5-xh">
-					<caption class="j5tm__cap">Rounds tested and shots stopped per plate</caption>
+					<caption class="j5tm__cap"><?php echo esc_html( j5tm_matrix_caption( $spec ) ); ?></caption>
 					<thead><tr>
 						<th scope="col">Round</th><th scope="col">Core</th><th scope="col">ft/s</th>
 						<?php foreach ( $parts as $i => $p ) : ?><th scope="col" class="j5tm__part" data-col="<?php echo (int) $i; ?>" data-part="<?php echo esc_attr( j5tm_norm( $p ) ); ?>"><?php echo esc_html( $p ); ?></th><?php endforeach; ?>
@@ -336,6 +368,7 @@ function j5tm_render_ballistics( $product ) {
 	$claim_text = null === $claim ? '' : j5tm_claim_text( $cert );
 	$thick = j5tm_inches( $spec['thickness_in'] ?? null );
 	$ad    = j5tm_v( $spec['areal_density_lb_ft2'] ?? null );
+	$cpl   = j5tm_cpl_html( $product );
 
 	$threats = is_array( $spec['threats'] ?? null ) ? array_values( array_filter( $spec['threats'], 'is_array' ) ) : array();
 	$base    = array_values( array_filter( $threats, function ( $t ) { return ! empty( $t['base'] ); } ) );
@@ -387,6 +420,7 @@ function j5tm_render_ballistics( $product ) {
 					<?php if ( '' !== $claim_text ) : ?>
 						<span class="j5tm__tile-n j5tm__tile-src">Spec sheet wording: <?php echo esc_html( $claim_text ); ?></span>
 					<?php endif; ?>
+					<?php echo $cpl; // escaped inside ?>
 				</div>
 			<?php elseif ( '' !== $maker ) : ?>
 				<div class="j5tm__tile j5tm__tile--wide">
@@ -402,6 +436,7 @@ function j5tm_render_ballistics( $product ) {
 				<div class="j5tm__tile"><span class="j5tm__tile-k">Areal density</span><span class="j5tm__tile-v"><?php echo esc_html( $ad ); ?> lb/ft²</span></div>
 			<?php endif; ?>
 		</div>
+		<?php if ( '' === $level && '' !== $cpl ) echo $cpl; // no level tile: show it under the tiles ?>
 
 		<?php if ( $threats ) : ?>
 			<h2 class="j5tm__q">What Does the <?php echo esc_html( $model ); ?> Stop?</h2>
@@ -501,6 +536,7 @@ function j5tm_matrix_html( $product, $spec, $model = '' ) {
 	foreach ( $threats as $t ) {
 		foreach ( (array) ( $t['shots'] ?? array() ) as $p => $n ) { $p = (string) $p; if ( '' !== $p && ! in_array( $p, $parts, true ) ) $parts[] = $p; }
 	}
+	if ( j5tm_no_shots( $spec ) ) $parts = array(); // rated rounds only, no per-size shot columns
 	$base    = array_values( array_filter( $threats, function ( $t ) { return ! empty( $t['base'] ); } ) );
 	$special = array_values( array_filter( $threats, function ( $t ) { return empty( $t['base'] ); } ) );
 	$brand   = j5tm_brand( $product );
@@ -509,7 +545,7 @@ function j5tm_matrix_html( $product, $spec, $model = '' ) {
 	?>
 	<div class="j5tm__scroll">
 		<table class="j5tm__t j5tm__matrix j5-xh">
-			<caption class="j5tm__cap"><?php echo esc_html( ( '' !== $model ? $model . ': r' : 'R' ) . 'ounds tested and shots stopped per plate' ); ?></caption>
+			<caption class="j5tm__cap"><?php echo esc_html( j5tm_matrix_caption( $spec, $model ) ); ?></caption>
 			<thead><tr>
 				<th scope="col">Round</th><th scope="col">Core</th><th scope="col">ft/s</th>
 				<?php foreach ( $parts as $i => $p ) : ?><th scope="col" class="j5tm__part" data-col="<?php echo (int) $i; ?>" data-part="<?php echo esc_attr( j5tm_norm( $p ) ); ?>"><?php echo esc_html( $p ); ?></th><?php endforeach; ?>
@@ -583,6 +619,9 @@ function j5tm_assets() {
 	.j5tm__a{margin:0 0 16px;max-width:780px;color:var(--j5-ink-dim);font-size:15px;line-height:1.55}
 	.j5tm--sizes{margin:0 0 32px}
 	.j5tm__tile-src{font-size:13px;color:var(--j5-ink-mute)}
+	.j5tm .j5-nij-cpl{margin:4px 0 0;color:var(--j5-ink-dim);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+	.j5tm--ballistics>.j5-nij-cpl{margin:-16px 0 24px}
+	.j5tm .j5-nij-cpl__link{color:var(--j5-gold);text-decoration:underline;text-underline-offset:3px}
 	.j5tm__con{margin:4px 0 0;max-width:900px}
 	.j5tm__con-h{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:13px;letter-spacing:.15em;text-transform:uppercase;color:var(--j5-gold);margin:0 0 8px}
 	.j5tm__con-l{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;margin:0;background:var(--j5-border);border:1px solid var(--j5-border)}
