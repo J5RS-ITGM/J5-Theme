@@ -892,11 +892,16 @@ function j5_armor_ref_date( $iso ) {
  * ---------------------------------------------------------------------- */
 
 /**
- * ItemList of Product. No offers, ratings or reviews are invented: a Product
- * with none of those gets no rich result, which is correct for a model we
- * may not sell. Linked models point at the store page via `url`.
+ * ItemList of Product. OFF by default (Dec 2026): Google Search Console counts
+ * every Product here as an INVALID product snippet because it has no offers,
+ * review or aggregateRating ("Either offers, review, or aggregateRating should
+ * be specified"), which put ~300 errors on /armor-comparison/. Most models are
+ * not sold here, so there is nothing true to add. Turn back on only with a
+ * markup type that is not Product:
+ *   add_filter( 'j5_armor_ref_jsonld_enabled', '__return_true' );
  */
 function j5_armor_ref_jsonld( array $feed ) {
+	if ( ! apply_filters( 'j5_armor_ref_jsonld_enabled', false ) ) return;
 	$by_key = array();
 	foreach ( $feed['fields'] as $f ) $by_key[ $f['key'] ] = $f;
 
