@@ -1014,4 +1014,22 @@ body.woocommerce-cart .j5-cart-item__meta dl.variation dd.variation-Acknowledged
 body.woocommerce-cart .cart-collaterals .j5-cart-sum.cart_totals,
 body.woocommerce-cart .j5-cart-sum.cart_totals { float: none; width: auto; }
 body.woocommerce-cart .j5-cart-shipping__method { cursor: pointer; }
-body.woocommerce-cart .j5-cart-shipping__method + .j5-ship-note { margin: -2px 0 6px 20px; font-size: 12px; }
+
+/* === J5-SHIP-NOTE (2026-12-07): rate note (e.g. under UPS 2nd Day Air) small, italic and muted,
+   with room between the options so the shipping box doesn't read as crowded. === */
+body.woocommerce-cart .j5-cart-sum__row.shipping .j5-cart-shipping__method { margin-bottom: 10px !important; line-height: 1.35; }
+body.woocommerce-cart .j5-cart-sum__row.shipping .j5-cart-shipping__method:last-of-type { margin-bottom: 4px !important; }
+body.woocommerce-cart .j5-ship-note {
+    display: block;
+    margin: -6px 0 10px;
+    font-family: 'Barlow', sans-serif;
+    font-size: 11.5px;
+    font-style: italic;
+    font-weight: 400;
+    line-height: 1.35;
+    letter-spacing: 0;
+    text-transform: none;
+    color: #8b8d94;
+    text-wrap: balance; /* even two-line wrap in the narrow value column, no lone last word */
+}
+body.woocommerce-cart .j5-ship-note:last-child { margin-bottom: 0; }

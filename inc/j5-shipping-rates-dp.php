@@ -900,7 +900,8 @@ add_action( 'woocommerce_after_shipping_rate', function ( $method ) {
 	if ( 'expedited' !== ( $meta['_j5_rate_type'] ?? '' ) || empty( $meta['_j5_note'] ) ) {
 		return;
 	}
-	echo '<span class="j5-ship-note" style="display:block;font-size:13px;line-height:1.4;opacity:.8;margin-top:2px">' . esc_html( $meta['_j5_note'] ) . '</span>';
+	// Sized and spaced in j5-cart.css / j5-checkout.css (J5-SHIP-NOTE); only display:block stays inline as a fallback.
+	echo '<span class="j5-ship-note" style="display:block">' . esc_html( $meta['_j5_note'] ) . '</span>';
 } );
 
 /** The rate id is not stored on the order by WooCommerce: keep it on the shipping line for the DP. Hide the note there. */
