@@ -520,17 +520,17 @@ get_header();
                         <table class="j5-specs-table">
                             <?php foreach ( $attr_display as $attr ) : ?>
                                 <tr>
-                                    <th><?php echo esc_html( $attr['label'] ); ?></th>
+                                    <th scope="row"><?php echo esc_html( $attr['label'] ); ?></th>
                                     <td><?php echo wp_kses_post( $attr['value'] ); ?></td>
                                 </tr>
                             <?php endforeach; ?>
                             <tr>
-                                <th>SKU</th>
+                                <th scope="row">SKU</th>
                                 <td><?php echo esc_html( strtoupper( $sku ) ); ?></td>
                             </tr>
                             <?php if ( $product->get_weight() ) : ?>
                                 <tr>
-                                    <th>Weight</th>
+                                    <th scope="row">Weight</th>
                                     <td><?php echo esc_html( $product->get_weight() . ' ' . get_option( 'woocommerce_weight_unit' ) ); ?></td>
                                 </tr>
                             <?php endif; ?>
@@ -539,7 +539,7 @@ get_header();
                             if ( ! empty( array_filter( $dims ) ) ) :
                             ?>
                                 <tr>
-                                    <th>Dimensions</th>
+                                    <th scope="row">Dimensions</th>
                                     <td><?php echo esc_html( wc_format_dimensions( $dims ) ); ?></td>
                                 </tr>
                             <?php endif; ?>
@@ -570,17 +570,17 @@ get_header();
 
                 <div class="j5-tab-panel" data-panel="shipping">
                     <div class="j5-shipping-content">
-                        <h4>Standard Shipping</h4>
+                        <h2>Standard Shipping</h2>
                         <p>In-stock items ship as soon as they're packed and checked, by UPS, FedEx, or USPS. Processing time varies by item and order volume. Made-to-order and factory-order items show their lead time on this page. You'll get tracking by email when your order ships.</p>
 
-                        <h4>Expedited Options</h4>
+                        <h2>Expedited Options</h2>
                         <p>Expedited carrier service is available at checkout. It shortens time in transit only, not processing or lead time. See our <a href="<?php echo esc_url( get_permalink( 96909 ) ); ?>">Shipping Policy</a> for details.</p>
 
-                        <h4>Returns</h4>
+                        <h2>Returns</h2>
                         <p>30-day return window on unused, unworn items in original packaging. Armor, medical consumables, and custom-kit orders are final sale. See our <a href="<?php echo esc_url( site_url( '/life-safety-replacement-guarantee/' ) ); ?>">Life Safety Guarantee</a> for our 5-year replacement policy.</p>
 
                         <?php if ( function_exists( 'j5_portal_enabled' ) && j5_portal_enabled() ) : ?>
-                        <h4>Agency Orders</h4>
+                        <h2>Agency Orders</h2>
                         <p>Purchase orders, quote-to-order, and volume pricing are handled through the <a href="<?php echo esc_url( j5_portal_url() ); ?>" target="_blank" rel="noopener">agency portal</a>.</p>
                         <?php endif; ?>
                     </div>
@@ -599,7 +599,7 @@ get_header();
         <div class="j5-block-head">
             <div>
                 <div class="j5-block-label">YOU MIGHT ALSO NEED</div>
-                <h2 class="j5-block-title">Related <span class="accent">gear.</span></h2>
+                <h2 class="j5-block-title">Related <span class="accent">Gear.</span></h2>
             </div>
         </div>
         <div class="j5-prod-grid j5-prod-grid-4">

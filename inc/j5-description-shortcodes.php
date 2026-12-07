@@ -12,7 +12,7 @@ if ( $content === '' ) { return ''; }
 $atts = shortcode_atts( array( 'label' => 'Overview' ), $atts, 'j5_overview' );
 $body = wpautop( do_shortcode( $content ) );
 return '<div class="j5-desc-block j5-desc-block-overview">'
-. '<div class="j5-desc-lbl">' . esc_html( $atts['label'] ) . '</div>'
+. '<h2 class="j5-desc-lbl">' . esc_html( $atts['label'] ) . '</h2>'
 . '<div class="j5-desc-p">' . wp_kses_post( $body ) . '</div>'
 . '</div>';
 }
@@ -35,7 +35,7 @@ if ( empty( $items ) ) { return ''; }
 $li = '';
 foreach ( $items as $item ) { $li .= '<li>' . esc_html( $item ) . '</li>'; }
 return '<div class="j5-desc-block j5-desc-block-features">'
-. '<div class="j5-desc-lbl">' . esc_html( $atts['label'] ) . '</div>'
+. '<h2 class="j5-desc-lbl">' . esc_html( $atts['label'] ) . '</h2>'
 . '<ul class="j5-desc-feat">' . $li . '</ul>'
 . '</div>';
 }
@@ -47,7 +47,7 @@ if ( $content === '' ) { return ''; }
 $atts = shortcode_atts( array( 'label' => 'Operational Context' ), $atts, 'j5_context' );
 $body = wpautop( do_shortcode( $content ) );
 return '<div class="j5-desc-block j5-desc-block-context">'
-. '<div class="j5-desc-lbl">' . esc_html( $atts['label'] ) . '</div>'
+. '<h2 class="j5-desc-lbl">' . esc_html( $atts['label'] ) . '</h2>'
 . '<div class="j5-desc-case">' . wp_kses_post( $body ) . '</div>'
 . '</div>';
 }
@@ -62,7 +62,7 @@ if ( empty( $items ) ) { return ''; }
 $badges = '';
 foreach ( $items as $item ) { $badges .= '<span class="j5-desc-badge">' . esc_html( $item ) . '</span>'; }
 return '<div class="j5-desc-block j5-desc-block-compliance">'
-. '<div class="j5-desc-lbl">' . wp_kses( $atts['label'], array() ) . '</div>'
+. '<h2 class="j5-desc-lbl">' . wp_kses( $atts['label'], array() ) . '</h2>'
 . '<div class="j5-desc-comp">' . $badges . '</div>'
 . '</div>';
 }

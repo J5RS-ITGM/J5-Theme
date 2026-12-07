@@ -433,8 +433,8 @@ body.j5-product-template::before {
 .j5-specs-table th { text-align: left; padding: 14px 18px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 13px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--j5-gold); width: 30%; vertical-align: top; background: var(--j5-bg-elev); }
 .j5-specs-table td { padding: 14px 18px; color: var(--j5-ink); font-size: 14px; }
 
-.j5-shipping-content h4 { font-family: 'Chakra Petch', sans-serif; font-size: 22px; color: var(--j5-gold); letter-spacing: 0.04em; margin: 24px 0 8px; }
-.j5-shipping-content h4:first-child { margin-top: 0; }
+.j5-shipping-content h2, .j5-shipping-content h4 { font-family: 'Chakra Petch', sans-serif; font-size: 22px; color: var(--j5-gold); letter-spacing: 0.04em; margin: 24px 0 8px; }
+.j5-shipping-content h2:first-child, .j5-shipping-content h4:first-child { margin-top: 0; }
 .j5-shipping-content p { color: var(--j5-ink-dim); margin-bottom: 12px; max-width: 700px; }
 .j5-shipping-content a { color: var(--j5-gold); text-decoration: underline; }
 

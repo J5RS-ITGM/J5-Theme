@@ -43,11 +43,11 @@ function j5_shortcode_techspecs( $atts, $content = '' ) {
 		$lbl = trim( substr( $line, 0, $pos ) );
 		$val = trim( substr( $line, $pos + 1 ) );
 		if ( $lbl === '' || $val === '' ) { continue; }
-		$rows .= '<tr><th>' . esc_html( $lbl ) . '</th><td>' . esc_html( $val ) . '</td></tr>';
+		$rows .= '<tr><th scope="row">' . esc_html( $lbl ) . '</th><td>' . esc_html( $val ) . '</td></tr>';
 	}
 	if ( $rows === '' ) { return ''; }
 	return '<div class="j5-desc-block j5-specs-block-techspecs">'
-		. '<div class="j5-desc-lbl">' . esc_html( $atts['label'] ) . '</div>'
+		. '<h2 class="j5-desc-lbl">' . esc_html( $atts['label'] ) . '</h2>'
 		. '<table class="j5-specs-table j5-specs-table-extra">' . $rows . '</table>'
 		. '</div>';
 }
@@ -62,7 +62,7 @@ function j5_specs_prose_block( $content, $label, $extra_class = '' ) {
 	$body = wpautop( do_shortcode( $content ) );
 	$class = trim( 'j5-desc-block ' . $extra_class );
 	return '<div class="' . esc_attr( $class ) . '">'
-		. '<div class="j5-desc-lbl">' . esc_html( $label ) . '</div>'
+		. '<h2 class="j5-desc-lbl">' . esc_html( $label ) . '</h2>'
 		. '<div class="j5-desc-p">' . wp_kses_post( $body ) . '</div>'
 		. '</div>';
 }
@@ -111,7 +111,7 @@ function j5_shortcode_in_the_box( $atts, $content = '' ) {
 	$li = '';
 	foreach ( $items as $item ) { $li .= '<li>' . esc_html( $item ) . '</li>'; }
 	return '<div class="j5-desc-block j5-specs-block-box">'
-		. '<div class="j5-desc-lbl">' . esc_html( $atts['label'] ) . '</div>'
+		. '<h2 class="j5-desc-lbl">' . esc_html( $atts['label'] ) . '</h2>'
 		. '<ul class="j5-desc-feat">' . $li . '</ul>'
 		. '</div>';
 }
