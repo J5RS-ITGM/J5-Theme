@@ -461,6 +461,37 @@ function j5_schema_attr_label( $attr, $value ) {
 }
 
 /**
+ * Plain-text description for a Product / ProductGroup node.
+ * Order: what Rank Math already put on the node, then the WC short
+ * description, then the long description. Shortcode TAGS are removed but
+ * their text kept ([j5_overview]text[/j5_overview] -> text; strip_shortcodes()
+ * would drop the text too). Capped near 500 characters on a word boundary.
+ *
+ * @param array      $node
+ * @param WC_Product $product
+ * @return string
+ */
+function j5_schema_description( $node, $product ) {
+	$have = isset( $node['description'] ) ? trim( wp_strip_all_tags( (string) $node['description'] ) ) : '';
+	if ( '' !== $have ) {
+		return $have;
+	}
+	foreach ( array( $product->get_short_description(), $product->get_description() ) as $raw ) {
+		$text = preg_replace( '/\[\/?[a-z0-9_-]+[^\]]*\]/i', ' ', (string) $raw );
+		$text = trim( preg_replace( '/\s+/', ' ', html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' ) ) );
+		if ( '' === $text ) {
+			continue;
+		}
+		if ( strlen( $text ) > 500 ) {
+			$cut  = substr( $text, 0, 500 );
+			$text = substr( $cut, 0, (int) strrpos( $cut, ' ' ) ) . '...';
+		}
+		return $text;
+	}
+	return '';
+}
+
+/**
  * Turn Rank Math's variable-product node into a ProductGroup with variants.
  *
  * @param array               $node
@@ -475,6 +506,7 @@ function j5_schema_product_group( $node, $product ) {
 	$variants  = array();
 	$varies    = array();
 	$cap       = (int) apply_filters( 'j5_schema_variant_cap', 100 );
+	$desc      = j5_schema_description( $node, $product );
 
 	foreach ( $product->get_children() as $vid ) {
 		if ( count( $variants ) >= $cap ) {
@@ -524,6 +556,9 @@ function j5_schema_product_group( $node, $product ) {
 		} elseif ( isset( $node['image'] ) ) {
 			$item['image'] = $node['image'];
 		}
+		if ( '' !== $desc ) {
+			$item['description'] = $desc; // Google wants one on every variant; the group's text is the right one
+		}
 		$item           = j5_schema_identifiers( $item, $v, $brand );
 		$item           = array_merge( $item, $props );
 		$item['offers'] = $offer;
@@ -537,6 +572,9 @@ function j5_schema_product_group( $node, $product ) {
 	}
 
 	$node['@type'] = 'ProductGroup';
+	if ( '' !== $desc ) {
+		$node['description'] = $desc;
+	}
 	unset( $node['offers'], $node['sku'], $node['gtin'], $node['gtin8'], $node['gtin12'], $node['gtin13'], $node['gtin14'], $node['mpn'] );
 
 	$group_id = trim( (string) $product->get_sku() );
@@ -588,6 +626,10 @@ function j5_schema_rewrite_node( $node, $product ) {
 
 	$brand = j5_schema_brand( $product );
 	$node  = j5_schema_identifiers( $node, $product, $brand );
+	$desc  = j5_schema_description( $node, $product );
+	if ( '' !== $desc ) {
+		$node['description'] = $desc;
+	}
 	$base  = isset( $node['offers'] ) && is_array( $node['offers'] ) ? $node['offers'] : array();
 	$offer = j5_schema_offer( $product, get_permalink( $product->get_id() ), $base );
 	if ( null !== $offer ) {
