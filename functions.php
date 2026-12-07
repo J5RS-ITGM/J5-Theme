@@ -259,6 +259,7 @@ if ( is_admin() ) {
 require_once get_stylesheet_directory() . '/inc/j5-shipping-restrictions.php';
 require_once get_stylesheet_directory() . '/inc/j5-shipping-rules-dp.php'; // DP-pushed rules + /j5/v1/shipping-rules
 require_once get_stylesheet_directory() . '/inc/j5-shipping-rates-dp.php'; // DP-pushed rates + /j5/v1/shipping-rates + J5 shipping method
+require_once get_stylesheet_directory() . '/inc/j5-cart-zip-state.php'; // cart ZIP box -> country + state, so the estimate follows the ZIP. J5-CART-ZIP-1
 if ( is_admin() ) {
 	require_once get_stylesheet_directory() . '/inc/j5-shipping-restrictions-admin.php';
 }
