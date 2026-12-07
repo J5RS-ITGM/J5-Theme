@@ -1603,6 +1603,28 @@
 		return null;
 	};
 
+	/**
+	 * J5-AC-ADD (2026-12-07): #j5ac-<cat>/add/<listing key> (from a product page's "Open the armor
+	 * comparison tool" link) adds that listing to the picks on load, at the size the listing shows:
+	 * a visible size, else 10 x 12, else SAPI Medium, else the first. A model slug also works.
+	 */
+	Panel.prototype.preselect = function (key) {
+		var members = this.rows.filter(function (r) { return (r.tr.getAttribute('data-fam') || r.data.slug) === key; });
+		if (!members.length) { var one = this.rowBySlug(key); if (one) members = [one]; }
+		if (!members.length) return false;
+		var pref = function (r) { var z = sizeOf(r.data); if (!z) return 2; if (z.key === '10x12') return 0; if (z.sub === 'SAPI Medium') return 1; return 2; };
+		var shown = members.filter(function (r) { return !r.tr.classList.contains('is-hidden') && !r.tr.classList.contains('is-sib'); })[0];
+		var pickRow = shown || members.slice().sort(function (a, b) { return pref(a) - pref(b); })[0];
+		if (this.picked.indexOf(pickRow.data.slug) !== -1) return true;
+		var cb = pickRow.tr.querySelector('.j5ac-pick');
+		if (cb) cb.checked = true;
+		this.pick(pickRow.data.slug, true, cb);
+		var name = ((pickRow.data.manufacturer || '') + ' ' + ((members.length > 1 && pickRow.data.family) || pickRow.data.model || '')).trim();
+		this.hint.textContent = name + ' added. Check up to ' + (MAX_PICK - this.picked.length) + ' more to compare side by side.';
+		if (this.root.j5acFlash) this.root.j5acFlash(name + ' added');
+		return true;
+	};
+
 	Panel.prototype.pick = function (slug, on, input) {
 		var i = this.picked.indexOf(slug);
 		if (on && i === -1) {
@@ -1888,12 +1910,21 @@
 				if (panels[cat]) panels[cat].writeHash();
 			});
 		});
-		var hash = (location.hash || '').replace('#j5ac-', '');
+		var hash = (location.hash || '').replace('#j5ac-', ''), addKey = '', addCat = '';
 		if (hash) {
 			var segs = hash.split('/'), cat = segs.shift();
 			if (panels[cat]) show(cat);
+			// J5-AC-ADD: pre-add the listing the visitor came from, then drop it from the hash so a reload doesn't re-add it.
+			if (panels[cat] && segs[0] === 'add' && segs[1]) {
+				addKey = segs[1]; addCat = cat;
+				try { addKey = decodeURIComponent(addKey); } catch (e) {}
+			}
 		}
 		floatingBar(root, panels);
+		if (addKey) {
+			panels[addCat].preselect(addKey);
+			if (history.replaceState) history.replaceState(null, '', '#j5ac-' + addCat);
+		}
 	}
 
 	function boot() { Array.prototype.forEach.call(document.querySelectorAll('[data-j5ac]'), init); }

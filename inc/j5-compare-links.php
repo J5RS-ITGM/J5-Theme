@@ -4,7 +4,8 @@
  * -----------------------------------------------------------
  *   j5_armor_compare_url( $hash )        tool URL ('' while the page isn't published)
  *   j5_home_compare_feature()            home page section (template-j5-home.php, after Shop by Category)
- *   j5_compare_product_link( $product )  "Compare this plate" callout at the end of a plate's Ballistics tab
+ *   j5_compare_product_link( $product )  "Compare this plate" callout at the end of a plate's Ballistics tab;
+ *                                        the link pre-adds this plate in the tool (j5_compare_listing_key)
  *   the_content filter                   callout in the HESCO plates guide and the NIJ levels article,
  *                                        placed before their "Common questions" section
  *
@@ -127,10 +128,33 @@ function j5_compare_callout( $title, $text, $url, $cta ) {
 	return '<aside class="j5-cmp-callout"><div class="j5-cmp-callout__t">' . esc_html( $title ) . '</div><p>' . esc_html( $text ) . '</p><a class="j5-cmp-callout__a" href="' . esc_url( $url ) . '">' . esc_html( $cta ) . ' <span aria-hidden="true">&rarr;</span></a></aside>';
 }
 
-/** End of a plate's Ballistics tab. */
+/**
+ * Tool listing key (the row's data-fam) for a product, from the plate feed's
+ * wc_product_url. '' when no model in the feed links to this product.
+ */
+function j5_compare_listing_key( $product, $category = 'plate' ) {
+	$product = $product instanceof WC_Product ? $product : wc_get_product( $product );
+	if ( ! $product || ! function_exists( 'j5_armor_ref_feed' ) || ! function_exists( 'j5_armor_ref_fam_key' ) ) return '';
+	$id   = $product->get_parent_id() ? $product->get_parent_id() : $product->get_id();
+	$path = function ( $u ) { $p = wp_parse_url( (string) $u, PHP_URL_PATH ); return strtolower( untrailingslashit( (string) $p ) ); };
+	$mine = $path( get_permalink( $id ) );
+	$feed = j5_armor_ref_feed( $category );
+	if ( '' === $mine || ! $feed || empty( $feed['models'] ) ) return '';
+	foreach ( $feed['models'] as $m ) {
+		if ( ! empty( $m['wc_product_url'] ) && $path( $m['wc_product_url'] ) === $mine ) return j5_armor_ref_fam_key( $m );
+	}
+	return '';
+}
+
+/**
+ * End of a plate's Ballistics tab. When the tool lists this plate, the link
+ * carries #j5ac-plate/add/<listing key> and the tool adds it to the compare
+ * picks on load (assets/js/j5-armor-compare.js J5-AC-ADD).
+ */
 function j5_compare_product_link( $product ) {
 	if ( ! j5_product_is_plate( $product ) ) return '';
-	$url = j5_armor_compare_url( 'j5ac-plate' );
+	$key = j5_compare_listing_key( $product );
+	$url = j5_armor_compare_url( 'j5ac-plate' . ( '' !== $key ? '/add/' . rawurlencode( $key ) : '' ) );
 	if ( '' === $url ) return '';
 	return j5_compare_callout( 'Compare this plate with others', 'See how it stacks up against plates from other manufacturers: weight, coverage, sizes, certification and special threats, all from their spec sheets.', $url, 'Open the armor comparison tool' );
 }

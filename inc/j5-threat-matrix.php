@@ -97,6 +97,21 @@ function j5tm_matrix_caption( $spec, $model = '' ) {
 	return ( '' !== $model ? $model . ': r' : 'R' ) . $tail;
 }
 
+/**
+ * Core and ft/s columns that have at least one value. A column the spec sheet
+ * leaves empty for every round is dropped instead of showing a blank column.
+ */
+function j5tm_attr_cols( $threats ) {
+	$out = array();
+	foreach ( array( 'core' => 'Core', 'fps' => 'ft/s' ) as $k => $lab ) {
+		foreach ( (array) $threats as $t ) { if ( is_array( $t ) && '' !== trim( j5tm_v( $t[ $k ] ?? null ) ) ) { $out[ $k ] = $lab; break; } }
+	}
+	return $out;
+}
+
+/** Past this many special threats the answer sentence gives a count instead of naming each round. */
+if ( ! defined( 'J5TM_NAME_MAX' ) ) define( 'J5TM_NAME_MAX', 3 );
+
 /** NIJ CPL listing line (inc/j5-nij-certified.php, meta _j5_nij_cpl). Empty when none. */
 function j5tm_cpl_html( $product ) {
 	return function_exists( 'j5_nij_cpl_html' ) ? j5_nij_cpl_html( $product ) : '';
@@ -193,7 +208,8 @@ function j5tm_render( $product ) {
 	$base    = array_values( array_filter( $threats, function ( $t ) { return ! empty( $t['base'] ); } ) );
 	$special = array_values( array_filter( $threats, function ( $t ) { return empty( $t['base'] ); } ) );
 	$brand   = j5tm_brand( $product );
-	$cols    = 3 + count( $parts );
+	$acols   = j5tm_attr_cols( $threats );
+	$cols    = 1 + count( $acols ) + count( $parts );
 
 	ob_start();
 	?>
@@ -244,7 +260,7 @@ function j5tm_render( $product ) {
 				<table class="j5tm__t j5tm__matrix j5-xh">
 					<caption class="j5tm__cap"><?php echo esc_html( j5tm_matrix_caption( $spec ) ); ?></caption>
 					<thead><tr>
-						<th scope="col">Round</th><th scope="col">Core</th><th scope="col">ft/s</th>
+						<th scope="col">Round</th><?php foreach ( $acols as $lab ) : ?><th scope="col"><?php echo esc_html( $lab ); ?></th><?php endforeach; ?>
 						<?php foreach ( $parts as $i => $p ) : ?><th scope="col" class="j5tm__part" data-col="<?php echo (int) $i; ?>" data-part="<?php echo esc_attr( j5tm_norm( $p ) ); ?>"><?php echo esc_html( $p ); ?></th><?php endforeach; ?>
 					</tr></thead>
 					<?php
@@ -257,7 +273,7 @@ function j5tm_render( $product ) {
 							<?php foreach ( $g[1] as $t ) : $shots = (array) ( $t['shots'] ?? array() ); ?>
 								<tr>
 									<th scope="row" data-label="Round"><?php echo esc_html( j5tm_v( $t['round'] ?? null ) ); ?></th>
-									<?php foreach ( array( 'core' => 'Core', 'fps' => 'ft/s' ) as $k => $lab ) : $val = j5tm_v( $t[ $k ] ?? null ); ?>
+									<?php foreach ( $acols as $k => $lab ) : $val = j5tm_v( $t[ $k ] ?? null ); ?>
 										<td data-label="<?php echo esc_attr( $lab ); ?>"<?php echo '' === $val ? ' class="is-empty"' : ''; ?>><?php echo esc_html( $val ); ?></td>
 									<?php endforeach; ?>
 									<?php foreach ( $parts as $i => $p ) :
@@ -395,7 +411,9 @@ function j5tm_render_ballistics( $product ) {
 		$bits[] = $b;
 	}
 	if ( $special ) {
-		$list   = j5tm_join( array_map( function ( $t ) { return j5tm_round_short( $t['round'] ?? null ); }, $special ) );
+		$list   = count( $special ) > J5TM_NAME_MAX
+			? count( $special ) . ' special threats, listed below'
+			: j5tm_join( array_map( function ( $t ) { return j5tm_round_short( $t['round'] ?? null ); }, $special ) );
 		$bits[] = ( $bits ? 'and rated by ' : 'Rated by ' ) . ( $brand_s ? $brand_s : 'the manufacturer' ) . ' to stop ' . $list;
 	}
 	$answer = $bits ? implode( ', ', $bits ) . '.' : '';
@@ -540,14 +558,15 @@ function j5tm_matrix_html( $product, $spec, $model = '' ) {
 	$base    = array_values( array_filter( $threats, function ( $t ) { return ! empty( $t['base'] ); } ) );
 	$special = array_values( array_filter( $threats, function ( $t ) { return empty( $t['base'] ); } ) );
 	$brand   = j5tm_brand( $product );
-	$cols    = 3 + count( $parts );
+	$acols   = j5tm_attr_cols( $threats );
+	$cols    = 1 + count( $acols ) + count( $parts );
 	ob_start();
 	?>
 	<div class="j5tm__scroll">
 		<table class="j5tm__t j5tm__matrix j5-xh">
 			<caption class="j5tm__cap"><?php echo esc_html( j5tm_matrix_caption( $spec, $model ) ); ?></caption>
 			<thead><tr>
-				<th scope="col">Round</th><th scope="col">Core</th><th scope="col">ft/s</th>
+				<th scope="col">Round</th><?php foreach ( $acols as $lab ) : ?><th scope="col"><?php echo esc_html( $lab ); ?></th><?php endforeach; ?>
 				<?php foreach ( $parts as $i => $p ) : ?><th scope="col" class="j5tm__part" data-col="<?php echo (int) $i; ?>" data-part="<?php echo esc_attr( j5tm_norm( $p ) ); ?>"><?php echo esc_html( $p ); ?></th><?php endforeach; ?>
 			</tr></thead>
 			<?php
@@ -560,7 +579,7 @@ function j5tm_matrix_html( $product, $spec, $model = '' ) {
 					<?php foreach ( $g[1] as $t ) : $shots = (array) ( $t['shots'] ?? array() ); ?>
 						<tr>
 							<th scope="row" data-label="Round"><?php echo esc_html( j5tm_v( $t['round'] ?? null ) ); ?></th>
-							<?php foreach ( array( 'core' => 'Core', 'fps' => 'ft/s' ) as $k => $lab ) : $val = j5tm_v( $t[ $k ] ?? null ); ?>
+							<?php foreach ( $acols as $k => $lab ) : $val = j5tm_v( $t[ $k ] ?? null ); ?>
 								<td data-label="<?php echo esc_attr( $lab ); ?>"<?php echo '' === $val ? ' class="is-empty"' : ''; ?>><?php echo esc_html( $val ); ?></td>
 							<?php endforeach; ?>
 							<?php foreach ( $parts as $i => $p ) :
