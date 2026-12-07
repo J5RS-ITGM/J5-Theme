@@ -2691,3 +2691,27 @@ body.j5-ship-blocked .ppc-button-wrapper,
 body.j5-ship-blocked #ppc-button-ppcp-gateway,
 body.j5-ship-blocked .wc-block-components-express-payment,
 body.j5-ship-blocked #place_order { display: none !important; }
+
+/* === J5-ACK-META (2026-12-07): acknowledgment rows in the order review, stacked at every width.
+   Each one is a full-width block: "✓ ACKNOWLEDGED" on its own line, the title below it. === */
+body.woocommerce-checkout .j5-review-item .variation dt.variation-Acknowledged,
+body.woocommerce-checkout .j5-review-item .variation dd.variation-Acknowledged {
+    grid-column: 1 / -1 !important;
+    background: rgba(212, 160, 68, 0.08) !important;
+    border-left: 2px solid #d4a044 !important;
+    text-align: left !important;
+}
+body.woocommerce-checkout .j5-review-item .variation dt.variation-Acknowledged {
+    margin-top: 6px !important;
+    padding: 6px 10px 0 !important;
+    color: #d4a044 !important;
+    border-radius: 0 4px 0 0 !important;
+}
+body.woocommerce-checkout .j5-review-item .variation dt.variation-Acknowledged::before { content: "\2713\00a0"; font-weight: 700; }
+body.woocommerce-checkout .j5-review-item .variation dd.variation-Acknowledged {
+    margin-top: -4px !important; /* closes the list's 4px row gap so label and title read as one block */
+    padding: 2px 10px 7px !important;
+    line-height: 1.4 !important;
+    border-radius: 0 0 4px 0 !important;
+}
+body.woocommerce-checkout #shipping_method .j5-ship-note { margin: 2px 0 0 24px; }

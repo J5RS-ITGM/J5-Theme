@@ -3,6 +3,8 @@
  * Shipping Methods Display — J5 context-aware override
  * Cart page:     <div class="j5-cart-sum__row"> (styled by j5-cart.css)
  * Checkout page: WC-default <tr>/<ul>/<li> markup (styled by j5-checkout.css)
+ * Both fire woocommerce_after_shipping_rate after each rate (2026-12-07), so rate notes such as
+ * the expedited option's note show under the option.
  */
 defined( 'ABSPATH' ) || exit;
 
@@ -29,6 +31,7 @@ if ( $j5_is_checkout_ctx ) : ?>
                             <label for="shipping_method_<?php echo esc_attr( $index ); ?>_<?php echo esc_attr( sanitize_title( $method->id ) ); ?>">
                                 <?php echo wp_kses_post( wc_cart_totals_shipping_method_label( $method ) ); ?>
                             </label>
+                            <?php do_action( 'woocommerce_after_shipping_rate', $method, $index ); ?>
                         </li>
                     <?php endforeach; ?>
                 </ul>
@@ -62,11 +65,13 @@ if ( $j5_is_checkout_ctx ) : ?>
                        <?php checked( $method->id, $chosen_method ); ?> />
                 <?php echo wp_kses_post( wc_cart_totals_shipping_method_label( $method ) ); ?>
             </label>
+            <?php do_action( 'woocommerce_after_shipping_rate', $method, $index ); ?>
         <?php endforeach; ?>
 
     <?php elseif ( $available_methods ) : $method = current( $available_methods ); ?>
 
         <?php echo wp_kses_post( wc_cart_totals_shipping_method_label( $method ) ); ?>
+        <?php do_action( 'woocommerce_after_shipping_rate', $method, $index ); ?>
         <input type="hidden"
                name="shipping_method[<?php echo esc_attr( $index ); ?>]"
                data-index="<?php echo esc_attr( $index ); ?>"

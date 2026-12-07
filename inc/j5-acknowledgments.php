@@ -546,12 +546,18 @@ function j5_ack_cart_item_affirmed( $item ) {
 /**
  * Show the affirmation on the cart / checkout line so the buyer can see what
  * they agreed to per item.
+ *
+ * 2026-12-07: the short word is the label and the acknowledgment title is the value
+ * ("ACKNOWLEDGED  Non-returnable once shipped"). With the long title as the label,
+ * the label column took the whole width on phones and "Acknowledged" wrapped against
+ * the right edge. WooCommerce gives the row the class variation-Acknowledged, which
+ * j5-cart.css and j5-checkout.css style (J5-ACK-META).
  */
 add_filter( 'woocommerce_get_item_data', function ( $item_data, $item ) {
 	foreach ( j5_ack_cart_item_affirmed( $item ) as $rec ) {
 		$item_data[] = array(
-			'key'     => $rec['title'],
-			'value'   => __( 'Acknowledged', 'astra-child' ),
+			'key'     => __( 'Acknowledged', 'astra-child' ),
+			'value'   => $rec['title'],
 			'display' => '',
 		);
 	}

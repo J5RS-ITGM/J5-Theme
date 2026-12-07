@@ -11,7 +11,7 @@
 defined( 'ABSPATH' ) || exit;
 ?>
 
-<div class="j5-cart-sum">
+<div class="j5-cart-sum cart_totals"><?php /* cart_totals: WooCommerce cart.js replaces this box after a shipping option is picked (J5-SHIP-EXPEDITED-1) */ ?>
 
     <?php do_action( 'woocommerce_before_cart_totals' ); ?>
 
