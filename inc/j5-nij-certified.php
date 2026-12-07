@@ -117,8 +117,12 @@ function j5_nij_cpl_html( $product ) {
 	if ( ! $cpl ) return '';
 	$text = sprintf( 'NIJ Certified. Listed as %s by %s, Level %s, %s.', $cpl['model'], $cpl['listee'], $cpl['level'], $cpl['standard'] );
 	$link = $cpl['direct'] ? 'View this listing on the NIJ Compliant Products List' : 'Verify on the NIJ Compliant Products List';
-	return '<p class="j5-nij-cpl">' . esc_html( $text )
-		. ' <a class="j5-nij-cpl__link" href="' . esc_url( $cpl['url'], array( 'http', 'https' ) ) . '" target="_blank" rel="noopener">' . esc_html( $link ) . '</a></p>';
+	$shield = '<svg class="j5-nij-cpl__ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2.5 4 5.5v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10v-6l-8-3Z"/><path d="m8.5 12 2.3 2.3L15.5 9.6"/></svg>';
+	$ext    = '<svg class="j5-nij-cpl__ext" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 10 14"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+	return '<div class="j5-nij-cpl"><p class="j5-nij-cpl__txt">' . esc_html( $text ) . '</p>'
+		. '<a class="j5-nij-cpl__btn" href="' . esc_url( $cpl['url'], array( 'http', 'https' ) ) . '" target="_blank" rel="noopener">'
+		. $shield . '<span>' . esc_html( $link ) . '</span>' . $ext
+		. '<span class="screen-reader-text"> (opens in a new tab)</span></a></div>';
 }
 
 /** Card badge (shop grid, category, brand, related). Sits after LE ONLY when both apply. */
