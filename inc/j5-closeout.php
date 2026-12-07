@@ -14,7 +14,15 @@
  * Alternatives: the product's _j5_fulfillment_replaces IDs first, then the
  * best sellers in the same category (falling back to the parent category):
  * published, visible, purchasable, in stock, not retired themselves, and not
- * the same brand (we're steering away from it).
+ * the same brand (we're steering away from it). A DP-named replacement skips
+ * the brand and in-stock checks: a manufacturer's own successor (Hesco 4400 ->
+ * 4403MC) is the same brand and is often a factory order.
+ *
+ * Wording: status `discontinued` means the MANUFACTURER discontinued it, and
+ * the panel says so, with a card for the DP-named replacement. Other retired
+ * slugs (closeout / retired, if the DP ever sends them) keep "We no longer
+ * carry this item". Selling off the last units is `final_stock`, which is
+ * buyable and never reaches this panel.
  *
  * The page stays indexable and its content/tabs are unchanged.
  */
@@ -58,10 +66,12 @@ function j5_closeout_recommendations( $product, $limit = 4 ) {
 		$ids      = array();
 		$self     = $product->get_id();
 		$brands   = j5_closeout_brand_ids( $self );
-		$ok = function ( $p ) use ( $self, $brands ) {
+		$ok = function ( $p, $named = false ) use ( $self, $brands ) {
 			if ( ! $p || $p->get_id() === $self || 'publish' !== $p->get_status() || ! $p->is_visible() ) return false;
-			if ( ! $p->is_purchasable() || ! $p->is_in_stock() ) return false;
+			if ( ! $p->is_purchasable() ) return false;
 			if ( function_exists( 'j5_get_fulfillment' ) && j5_is_retired( j5_get_fulfillment( $p ) ) ) return false;
+			if ( $named ) return true; // DP-named successor: same brand and factory order are fine
+			if ( ! $p->is_in_stock() ) return false;
 			if ( $brands && array_intersect( $brands, j5_closeout_brand_ids( $p->get_id() ) ) ) return false;
 			return true;
 		};
@@ -69,7 +79,7 @@ function j5_closeout_recommendations( $product, $limit = 4 ) {
 		if ( function_exists( 'j5_get_fulfillment' ) && ( $f = j5_get_fulfillment( $product ) ) && ! empty( $f['replaces'] ) ) {
 			foreach ( $f['replaces'] as $rid ) {
 				if ( count( $ids ) >= $limit ) break;
-				if ( $ok( wc_get_product( $rid ) ) ) $ids[] = (int) $rid;
+				if ( $ok( wc_get_product( $rid ), true ) ) $ids[] = (int) $rid;
 			}
 		}
 		// 2) Best sellers in the same category, then the parent category.
@@ -110,25 +120,73 @@ add_filter( 'body_class', function ( $classes ) {
 	return $classes;
 } );
 
+/**
+ * First DP-named replacement that can be shown: published, visible,
+ * purchasable, not retired itself. Same brand and factory order are allowed.
+ *
+ * @return WC_Product|null
+ */
+function j5_closeout_replacement( $product, $f ) {
+	if ( empty( $f['replaces'] ) ) return null;
+	foreach ( $f['replaces'] as $rid ) {
+		$p = wc_get_product( $rid );
+		if ( ! $p || $p->get_id() === $product->get_id() || 'publish' !== $p->get_status() || ! $p->is_visible() || ! $p->is_purchasable() ) continue;
+		if ( function_exists( 'j5_get_fulfillment' ) && j5_is_retired( j5_get_fulfillment( $p ) ) ) continue;
+		return $p;
+	}
+	return null;
+}
+
 /** Summary-column panel, rendered in place of price / stock / cart. */
 function j5_render_closeout_panel( $product, $f ) {
 	$cat   = j5_closeout_category( $product );
 	$recs  = j5_closeout_recommendations( $product );
 	$label = $f['label'] ? $f['label'] : 'No longer carried';
+	$mfr   = ( 'discontinued' === $f['type'] ); // manufacturer discontinued it (vs. we stopped carrying it)
+	$rep   = $mfr ? j5_closeout_replacement( $product, $f ) : null;
+	$brand = function_exists( 'j5_get_product_brand' ) ? (string) j5_get_product_brand( $product ) : '';
+	$cat_l = $cat ? strtolower( wp_specialchars_decode( $cat->name, ENT_QUOTES ) ) : 'options';
 	?>
 	<div class="j5-retired">
 		<span class="j5-retired__badge"><?php echo esc_html( $label ); ?></span>
-		<h2 class="j5-retired__title">We no longer carry this item</h2>
-		<p class="j5-retired__text">This product has been retired from our lineup and can't be ordered.
-			<?php if ( $recs ) : ?>We've picked current <?php echo $cat ? esc_html( strtolower( wp_specialchars_decode( $cat->name, ENT_QUOTES ) ) ) : 'options'; ?> we stock and stand behind below.<?php else : ?>Tell us what you need it for and we'll point you to a current option.<?php endif; ?>
-		</p>
+		<?php if ( $mfr ) : ?>
+			<h2 class="j5-retired__title">Discontinued by the Manufacturer</h2>
+			<p class="j5-retired__text"><?php echo esc_html( '' !== $brand ? $brand . ' has discontinued this product' : 'The manufacturer has discontinued this product' ); ?>, so it can no longer be ordered.
+				<?php if ( $rep ) : ?>It has been replaced by the model below.<?php elseif ( $recs ) : ?>We've picked current <?php echo esc_html( $cat_l ); ?> we stock and stand behind below.<?php else : ?>Tell us what you need it for and we'll point you to a current option.<?php endif; ?>
+			</p>
+		<?php else : ?>
+			<h2 class="j5-retired__title">We No Longer Carry This Item</h2>
+			<p class="j5-retired__text">This product has been retired from our lineup and can't be ordered.
+				<?php if ( $recs ) : ?>We've picked current <?php echo esc_html( $cat_l ); ?> we stock and stand behind below.<?php else : ?>Tell us what you need it for and we'll point you to a current option.<?php endif; ?>
+			</p>
+		<?php endif; ?>
+
+		<?php if ( $rep ) :
+			$img = $rep->get_image_id() ? wp_get_attachment_image_url( $rep->get_image_id(), 'woocommerce_thumbnail' ) : wc_placeholder_img_src();
+			$rf  = function_exists( 'j5_get_fulfillment' ) ? j5_get_fulfillment( $rep ) : null;
+			?>
+			<a class="j5-retired__rep" href="<?php echo esc_url( $rep->get_permalink() ); ?>">
+				<span class="j5-retired__rep-img"><img src="<?php echo esc_url( $img ); ?>" alt="<?php echo esc_attr( $rep->get_name() ); ?>" loading="lazy" width="96" height="96"></span>
+				<span class="j5-retired__rep-body">
+					<span class="j5-retired__rep-eyebrow">Replaced By</span>
+					<span class="j5-retired__rep-name"><?php echo esc_html( $rep->get_name() ); ?></span>
+					<span class="j5-retired__rep-row">
+						<span class="j5-retired__rep-price"><?php echo wp_kses_post( $rep->get_price_html() ); ?></span>
+						<?php if ( $rf && ! empty( $rf['label'] ) ) : ?><span class="j5-retired__rep-stock"><?php echo esc_html( $rf['label'] ); ?></span><?php endif; ?>
+					</span>
+				</span>
+			</a>
+		<?php endif; ?>
+
 		<div class="j5-retired__actions">
-			<?php if ( $recs ) : ?>
-				<a class="j5-retired__btn is-primary" href="#j5-alternatives">See recommended alternatives</a>
+			<?php if ( $rep ) : ?>
+				<a class="j5-retired__btn is-primary" href="<?php echo esc_url( $rep->get_permalink() ); ?>">View the Replacement</a>
+			<?php elseif ( $recs ) : ?>
+				<a class="j5-retired__btn is-primary" href="#j5-alternatives">See Recommended Alternatives</a>
 			<?php elseif ( $cat ) : ?>
 				<a class="j5-retired__btn is-primary" href="<?php echo esc_url( get_term_link( $cat ) ); ?>">Shop <?php echo esc_html( wp_specialchars_decode( $cat->name, ENT_QUOTES ) ); ?></a>
 			<?php endif; ?>
-			<a class="j5-retired__btn" href="<?php echo esc_url( home_url( '/contact-us/' ) ); ?>">Ask for a recommendation</a>
+			<a class="j5-retired__btn" href="<?php echo esc_url( home_url( '/contact-us/' ) ); ?>">Ask for a Recommendation</a>
 		</div>
 	</div>
 	<?php
@@ -190,6 +248,18 @@ add_action( 'wp_head', function () {
 	.j5-retired__title{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:30px;line-height:1.05;letter-spacing:.02em;color:var(--j5-ink,#eceae2);margin:0 0 8px;text-transform:uppercase}
 	.j5-retired__text{color:var(--j5-ink-dim,#a4a49a);font-size:16px;line-height:1.55;margin:0 0 16px}
 	.j5-retired__actions{display:flex;flex-wrap:wrap;gap:10px}
+	.j5-retired__rep{display:flex;gap:14px;align-items:center;margin:0 0 16px;padding:12px;background:var(--j5-bg,#0a0b0d);border:1px solid var(--j5-border-hi,#333842);text-decoration:none;transition:border-color .2s}
+	.j5-retired__rep:hover{border-color:var(--j5-gold,#d4a044)}
+	.j5-retired__rep-img{flex:none;width:96px;height:96px;background:var(--j5-bone,#f5f1e8);display:flex;align-items:center;justify-content:center;overflow:hidden}
+	.j5-retired__rep-img img{width:100%;height:100%;object-fit:contain;display:block}
+	.j5-retired__rep-body{display:flex;flex-direction:column;gap:4px;min-width:0}
+	.j5-retired__rep-eyebrow{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--j5-gold,#d4a044)}
+	.j5-retired__rep-name{color:var(--j5-ink,#eceae2);font-weight:600;font-size:16px;line-height:1.3}
+	.j5-retired__rep-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+	.j5-retired__rep-price{color:var(--j5-ink,#eceae2);font-weight:700}
+	.j5-retired__rep-price del{color:var(--j5-ink-mute,#6e6e66);font-weight:400;margin-right:4px}
+	.j5-retired__rep-stock{font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--j5-ink-dim,#a4a49a)}
+	@media (max-width:420px){.j5-retired__rep-img{width:72px;height:72px}.j5-retired__btn{flex:1 1 100%;font-size:14px;letter-spacing:.06em;padding:0 12px}}
 	.j5-retired__btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border:1px solid var(--j5-gold,#d4a044);color:var(--j5-gold,#d4a044);font-family:'Barlow Condensed',sans-serif;font-weight:700;font-size:15px;letter-spacing:.1em;text-transform:uppercase;text-decoration:none}
 	.j5-retired__btn:hover{background:var(--j5-gold,#d4a044);color:#0a0b0d}
 	.j5-retired__btn.is-primary{background:var(--j5-red,#c8102e);border-color:var(--j5-red,#c8102e);color:#fff}
