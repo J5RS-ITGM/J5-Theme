@@ -561,7 +561,7 @@ function j5_render_discontinued_block( $f ) {
 		echo '<p class="j5-discontinued-sub">' . esc_html( $subline ) . '</p>';
 		echo '<div class="j5-discontinued-alts">';
 		foreach ( $replacements as $rp ) {
-			$img = $rp->get_image( 'woocommerce_thumbnail' );
+			$img = $rp->get_image( 'woocommerce_thumbnail', array( 'alt' => function_exists( 'j5_product_image_alt' ) ? j5_product_image_alt( $rp->get_image_id(), $rp->get_name() ) : $rp->get_name() ) ); // J5-IMG-ALT
 			printf(
 				'<a class="j5-alt-card" href="%1$s"><span class="j5-alt-thumb">%2$s</span><span class="j5-alt-info"><span class="j5-alt-name">%3$s</span><span class="j5-alt-price">%4$s</span></span></a>',
 				esc_url( get_permalink( $rp->get_id() ) ),

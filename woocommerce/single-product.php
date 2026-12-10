@@ -67,6 +67,7 @@ $gallery_ids    = $product->get_gallery_image_ids();
 $main_image_id  = $product->get_image_id();
 $all_image_ids  = array_merge( array( $main_image_id ), $gallery_ids );
 $all_image_ids  = array_filter( array_unique( $all_image_ids ) );
+$all_image_ids  = array_values( $all_image_ids ); // J5-IMG-ALT: 0-based index for the thumb numbering
 
 // Specs
 $attr_display = array();
@@ -118,7 +119,7 @@ get_header();
                 <?php if ( ! empty( $all_image_ids ) ) : ?>
                     <div class="j5-gallery-main">
                         <?php $first_id = reset( $all_image_ids ); ?>
-                        <img src="<?php echo esc_url( wp_get_attachment_image_url( $first_id, 'full' ) ); ?>" alt="<?php echo esc_attr( $name ); ?>" id="j5-gallery-main-img" />
+                        <img src="<?php echo esc_url( wp_get_attachment_image_url( $first_id, 'full' ) ); ?>" alt="<?php echo esc_attr( j5_product_image_alt( $first_id, $name ) ); ?>" id="j5-gallery-main-img" />
 
                         <?php if ( $product->is_on_sale() ) :
                             $regular = floatval( $product->get_regular_price() );
@@ -136,14 +137,14 @@ get_header();
                                 if ( ! $thumb ) continue;
                             ?>
                                 <button type="button" class="j5-gallery-thumb <?php echo $i === 0 ? 'active' : ''; ?>" data-full="<?php echo esc_attr( $full ); ?>">
-                                    <img src="<?php echo esc_url( $thumb ); ?>" alt="" />
+                                    <img src="<?php echo esc_url( $thumb ); ?>" alt="<?php echo esc_attr( j5_product_image_alt( $image_id, $name, $i + 1 ) ); ?>" />
                                 </button>
                             <?php endforeach; ?>
                         </div>
                     <?php endif; ?>
                 <?php else : ?>
                     <div class="j5-gallery-main">
-                        <img src="<?php echo esc_url( wc_placeholder_img_src() ); ?>" alt="" />
+                        <img src="<?php echo esc_url( wc_placeholder_img_src() ); ?>" alt="<?php echo esc_attr( $name ); ?>" />
                     </div>
                 <?php endif; ?>
             </div>
@@ -498,7 +499,7 @@ get_header();
             <div class="j5-tab-panels">
 
                 <div class="j5-tab-panel active" data-panel="description">
-                    <?php echo j5_render_product_description( $description ); ?>
+                    <?php echo j5_render_product_description( $description, $product ); ?>
                 </div>
 
                 <?php if ( '' !== $j5_ballistics_html ) : ?>

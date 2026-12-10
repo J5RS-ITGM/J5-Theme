@@ -306,7 +306,7 @@ function j5_render_product_options( $product ) {
 						<label class="j5-opts__choice" for="<?php echo esc_attr( $cid ); ?>">
 							<input type="<?php echo esc_attr( $type ); ?>" id="<?php echo esc_attr( $cid ); ?>" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $ccode ); ?>" data-adjust="<?php echo esc_attr( j5_opts_dec_str( $c['price_adjust'] ) ); ?>"<?php checked( $c['is_default'] ); ?> />
 							<?php if ( '' !== $c['image_url'] ) : ?>
-								<img class="j5-opts__img" src="<?php echo esc_url( $c['image_url'] ); ?>" alt="" width="40" height="40" loading="lazy" />
+								<img class="j5-opts__img" src="<?php echo esc_url( $c['image_url'] ); ?>" alt="<?php echo esc_attr( $c['label'] ); ?>" width="40" height="40" loading="lazy" />
 							<?php endif; ?>
 							<span class="j5-opts__text">
 								<span class="j5-opts__label"><?php echo esc_html( $c['label'] ); ?></span>

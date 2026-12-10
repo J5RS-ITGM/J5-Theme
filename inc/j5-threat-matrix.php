@@ -412,7 +412,7 @@ function j5tm_render_ballistics( $product ) {
 	}
 	if ( $special ) {
 		$list   = count( $special ) > J5TM_NAME_MAX
-			? count( $special ) . ' special threats, listed below'
+			? count( $special ) . ' special threats, listed in the table'
 			: j5tm_join( array_map( function ( $t ) { return j5tm_round_short( $t['round'] ?? null ); }, $special ) );
 		$bits[] = ( $bits ? 'and rated by ' : 'Rated by ' ) . ( $brand_s ? $brand_s : 'the manufacturer' ) . ' to stop ' . $list;
 	}

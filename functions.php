@@ -212,6 +212,11 @@ require_once get_stylesheet_directory() . '/inc/j5-variation-config.php';
 require_once get_stylesheet_directory() . '/inc/j5-portal-flag.php';
 // === J5-PORTAL-FLAG-REQUIRES-END ===
 
+// === J5-MODIFIED-GUARD-REQUIRES-START ===
+// No-op product saves (REST/cron/CLI) keep their old post_modified. inc/j5-product-modified-guard.php
+require_once get_stylesheet_directory() . '/inc/j5-product-modified-guard.php';
+// === J5-MODIFIED-GUARD-REQUIRES-END ===
+
 // === J5-FULFILLMENT-REQUIRES-START ===
 require_once get_stylesheet_directory() . '/inc/j5-fulfillment.php';
 if ( is_admin() ) {

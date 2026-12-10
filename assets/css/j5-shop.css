@@ -1622,6 +1622,17 @@ a.j5-badge:hover { border-color: currentColor; transform: translateY(-1px); }
 	.j5-badge__tip { left: 0; right: 0; transform: none; width: auto; max-width: none; text-align: center; }
 }
 
+/* J5-BADGES-SEO (2026-12-10): crawlers must read only the label. Label lines are spans (not <br>),
+   the NIJ letters and the detail tip come from CSS, so neither is page text. See inc/j5-product-badges.php. */
+.j5-badge__label { flex-direction: column; justify-content: center; }
+.j5-badge__line { display: block; }
+.j5-badge__ico--nij::before { content: "NIJ"; }
+.j5-badge[data-tip]::after { content: attr(data-tip); display: none; position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); z-index: 20; width: max-content; max-width: 240px; padding: 8px 12px; border-radius: 4px; background: #23272f; border: 1px solid #333842; color: var(--j5-bone, #f5f1e8); font-family: 'Barlow', sans-serif; font-weight: 400; font-size: 13px; line-height: 1.4; letter-spacing: 0; text-transform: none; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); pointer-events: none; }
+.j5-badge[data-tip]:hover::after, .j5-badge[data-tip]:focus::after, .j5-badge[data-tip]:focus-visible::after { display: block; }
+@media (max-width: 600px) {
+	.j5-badge[data-tip]::after { left: 0; right: 0; transform: none; width: auto; max-width: none; }
+}
+
 /* ============================================================
    J5-ACK-COMPACT-1 (2026-11-08) — acknowledgment gate as short
    tags + one "I've read and agree to all terms" box. Full wording sits in
