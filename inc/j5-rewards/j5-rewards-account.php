@@ -171,10 +171,10 @@ function j5rw_render_account() {
 				<h3>Birthday Bonus</h3>
 				<p><?php echo esc_html( number_format_i18n( (int) $ba['points'] ) ); ?> points on the first day of your birthday month<?php echo $minl ? ' for ' . esc_html( $minl['name'] ) . ' members and up' : ''; ?>.</p>
 				<?php if ( $locked ) : ?>
-					<p><strong><?php echo esc_html( wp_date( 'F j', mktime( 0, 0, 0, $bm, $bdd, 2024 ) ) ); ?></strong> <span class="j5rw-hint">(locked; contact us to fix it)</span></p>
+					<p><strong><?php echo esc_html( $GLOBALS['wp_locale']->get_month( $bm ) . ' ' . $bdd ); ?></strong> <span class="j5rw-hint">(locked; contact us to fix it)</span></p>
 				<?php else : ?>
 					<div class="j5rw-row__ctl">
-						<select name="j5rw_bday_m" aria-label="Birth month"><option value="">Month</option><?php for ( $i = 1; $i <= 12; $i++ ) printf( '<option value="%d"%s>%s</option>', $i, selected( $bm, $i, false ), esc_html( wp_date( 'F', mktime( 0, 0, 0, $i, 1, 2024 ) ) ) ); ?></select>
+						<select name="j5rw_bday_m" aria-label="Birth month"><option value="">Month</option><?php for ( $i = 1; $i <= 12; $i++ ) printf( '<option value="%d"%s>%s</option>', $i, selected( $bm, $i, false ), esc_html( $GLOBALS['wp_locale']->get_month( $i ) ) ); ?></select>
 						<select name="j5rw_bday_d" aria-label="Birth day"><option value="">Day</option><?php for ( $i = 1; $i <= 31; $i++ ) printf( '<option value="%d"%s>%d</option>', $i, selected( $bdd, $i, false ), $i ); ?></select>
 						<button type="submit" class="j5rw-btn" name="j5rw_bday_save" value="1"><?php echo $bd ? 'Change' : 'Save'; ?></button>
 					</div>

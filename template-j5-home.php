@@ -88,18 +88,10 @@ if ( ! function_exists( 'j5_home_cat_url' ) ) {
 	}
 }
 
-// Eight category tiles on the homepage (matches your current homepage layout)
-$j5_categories = array(
-        array( 'name' => 'Ballistic Armor',      'sub' => 'Hard plates, soft armor, shields, helmets', 'url' => j5_home_cat_url( 256 ),                       'icon' => 'shield', 'img' => 'armor' ),
-        array( 'name' => 'Nylon Gear',           'sub' => 'Carriers, pouches, packs & placards',       'url' => j5_home_cat_url( 950 ),                  'icon' => 'pouch' , 'img' => 'nylon' ),
-        array( 'name' => 'Accessories & Tools',  'sub' => 'Knives, multi-tools, breaching kits',       'url' => j5_home_cat_url( 'tools-knives' ),                'icon' => 'tool'  , 'img' => 'tools' ),
-        array( 'name' => 'Med Kit Supplies',     'sub' => 'IFAK & aid bag components',                 'url' => j5_home_cat_url( 'medical' ),                     'icon' => 'cross' , 'img' => 'med' ),
-        array( 'name' => 'Medical Bags',         'sub' => 'Jump bags, aid bags, MCI packs',            'url' => j5_home_cat_url( 343 ), /* Medical & EMS Bags */ 'icon' => 'bag'   , 'img' => 'bags' ),
-        array( 'name' => 'Optics',               'sub' => 'Sights, scopes, mounts & rails',            'url' => j5_home_cat_url( 321 ),   'icon' => 'comms' , 'img' => 'optics' ),
-        array( 'name' => 'Less-Lethal',          'sub' => 'Launchers, projectiles, TASER',             'url' => j5_home_cat_url( 'less-lethal' ),                 'icon' => 'bolt'  , 'img' => 'lesslethal' ),
-        array( 'name' => 'Lights',               'sub' => 'Handheld, WML, helmet, scene',              'url' => j5_home_cat_url( 'lights' ),                      'icon' => 'light' , 'img' => 'lights' ),
-        array( 'name' => 'Firearms Parts',       'sub' => 'Components, parts & accessories',           'url' => j5_home_cat_url( 1060 ),              'icon' => 'tool'  , 'img' => 'parts' ),
-);
+// Shop by Category cards + show/hide + heading: J5 Apps > Home Page (inc/j5-home-settings.php, J5-HOME-SETTINGS).
+$j5_categories = function_exists( 'j5_home_categories' ) ? j5_home_categories() : array();
+$j5_cats_show  = function_exists( 'j5_home_cats_show' ) && j5_home_cats_show() && $j5_categories;
+$j5_cats_head  = function_exists( 'j5_home_cats_heading' ) ? j5_home_cats_heading() : array( 'Shop by', 'Category' );
 
 // ============================================================================
 //  WooCommerce product queries
@@ -266,23 +258,20 @@ get_header();
 	<!-- === J5-HOME-LE-BANNER-END === -->
 
 	<!-- === J5-HOME-CATEGORIES-START === -->
+	<?php if ( $j5_cats_show ) : ?>
 	<section class="j5-block">
 		<div class="j5-container">
 			<div class="j5-block-head">
 				<div>
-					<h2 class="j5-block-title">Shop by <span class="accent">Category</span>.</h2>
+					<h2 class="j5-block-title"><?php echo esc_html( $j5_cats_head[0] ); ?> <span class="accent"><?php echo esc_html( $j5_cats_head[1] ); ?></span>.</h2>
 				</div>
 			</div>
 
 			<div class="j5-cat-grid">
 				<?php foreach ( $j5_categories as $i => $cat ) : ?>
 					<a href="<?php echo esc_url( $cat['url'] ); ?>" class="j5-cat-card">
-						<?php
-						// J5-CAT-PHOTOS (2026-11-04): product photo per card, icon as fallback.
-						$j5_cat_img = isset( $cat['img'] ) ? '/assets/img/home/cat-' . $cat['img'] . '.jpg' : '';
-						if ( $j5_cat_img && file_exists( get_stylesheet_directory() . $j5_cat_img ) ) :
-							?>
-							<div class="j5-cat-photo"><img src="<?php echo esc_url( get_stylesheet_directory_uri() . $j5_cat_img . '?v=' . filemtime( get_stylesheet_directory() . $j5_cat_img ) ); ?>" alt="" width="960" height="540" loading="lazy"></div>
+						<?php if ( '' !== $cat['img'] ) : // J5-CAT-PHOTOS: photo per card (Media Library or the theme photo), icon as fallback ?>
+							<div class="j5-cat-photo"><img src="<?php echo esc_url( $cat['img'] ); ?>" alt="" width="960" height="540" loading="lazy"></div>
 						<?php else : ?>
 						<div class="j5-cat-icon"><?php echo function_exists( 'j5_category_icon' ) ? j5_category_icon( $cat['icon'] ) : ''; ?></div>
 						<?php endif; ?>
@@ -296,13 +285,9 @@ get_header();
 			</div>
 		</div>
 	</section>
+	<?php endif; ?>
 	<!-- === J5-HOME-CATEGORIES-END === -->
 
-	<?php
-	// J5 Rewards + Deals & Bundles, from the DP feeds; each hides when there is nothing to show (inc/j5-home-rewards-deals.php).
-	if ( function_exists( 'j5_home_rewards_section' ) ) j5_home_rewards_section();
-	if ( function_exists( 'j5_home_deals_section' ) ) j5_home_deals_section();
-	?>
 
 	<?php if ( function_exists( 'j5_home_compare_feature' ) ) j5_home_compare_feature(); /* J5-HOME-COMPARE */ ?>
 
@@ -325,6 +310,12 @@ get_header();
 	</section>
 	<?php endif; ?>
 	<!-- === J5-HOME-NEW-ARRIVALS-END === -->
+
+	<?php
+	// J5 Rewards + Deals & Bundles, from the DP feeds; each hides when there is nothing to show (inc/j5-home-rewards-deals.php).
+	if ( function_exists( 'j5_home_rewards_section' ) ) j5_home_rewards_section();
+	if ( function_exists( 'j5_home_deals_section' ) ) j5_home_deals_section();
+	?>
 
 	<!-- === J5-HOME-BEST-SELLERS-START === -->
 	<?php if ( ! empty( $j5_best_sellers ) ) : ?>

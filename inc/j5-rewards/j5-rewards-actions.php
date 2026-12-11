@@ -113,6 +113,30 @@ add_action( 'user_register', function ( $user_id ) {
 }, 20 );
 
 /* -------------------------------------------------------------------------
+ * 2b. Referral share link (?j5ref=CODE sets a 30 day cookie; read at user_register above)
+ * ---------------------------------------------------------------------- */
+
+/** Share link code (created on first use). */
+function j5rw_ref_code( $user_id ) {
+	$c = (string) get_user_meta( $user_id, '_j5rw_ref', true );
+	if ( '' === $c ) {
+		$c = strtolower( wp_generate_password( 8, false, false ) );
+		update_user_meta( $user_id, '_j5rw_ref', $c );
+	}
+	return $c;
+}
+function j5rw_ref_link( $user_id ) {
+	return add_query_arg( 'j5ref', j5rw_ref_code( $user_id ), home_url( '/' ) );
+}
+
+add_action( 'init', function () {
+	if ( empty( $_GET['j5ref'] ) || is_user_logged_in() ) return;
+	$code = sanitize_key( wp_unslash( $_GET['j5ref'] ) );
+	if ( strlen( $code ) < 6 || headers_sent() ) return;
+	setcookie( 'j5rw_ref', $code, array( 'expires' => time() + 30 * DAY_IN_SECONDS, 'path' => COOKIEPATH ?: '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
+} );
+
+/* -------------------------------------------------------------------------
  * 3. Orders: first order, milestones, referral
  * ---------------------------------------------------------------------- */
 

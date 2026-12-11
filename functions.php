@@ -64,6 +64,7 @@ require_once get_stylesheet_directory() . '/inc/j5-deals.php';            // PUT
 require_once get_stylesheet_directory() . '/inc/j5-bundles.php';          // bundle pages + component lines, coupons j5-bundle-<id>
 require_once get_stylesheet_directory() . '/inc/j5-rewards/j5-rewards.php'; // /j5/v1/rewards*, ledger, Reward Center
 require_once get_stylesheet_directory() . '/inc/j5-home-rewards-deals.php'; // home page Rewards + Deals & Bundles sections
+require_once get_stylesheet_directory() . '/inc/j5-home-settings.php'; // J5 Apps > Home Page: Shop by Category show/hide + cards
 // === J5-DEALS-REWARDS-REQUIRES-END ===
 // Shipping rates/totals rounded to cents: MxMerchant rejects sub-cent shipAmount (orders cancelled unpaid).
 require_once get_stylesheet_directory() . '/inc/j5-shipping-rounding.php';
