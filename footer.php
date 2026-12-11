@@ -50,6 +50,9 @@ $j5_year      = date_i18n( 'Y' );
 					<?php if ( ! is_user_logged_in() && 'yes' === get_option( 'woocommerce_enable_myaccount_registration' ) ) : /* J5-FOOTER-REGISTER: shown while My Account sign-up is on */ ?>
 					<li><a href="<?php echo esc_url( wc_get_page_permalink( 'myaccount' ) . '#j5-register' ); ?>">Register</a></li>
 					<?php endif; ?>
+					<?php if ( function_exists( 'j5rw_enabled' ) && j5rw_enabled() ) : /* J5-FOOTER-REWARDS: while the DP Rewards program is on; guests sign in first */ ?>
+					<li><a href="<?php echo esc_url( wc_get_account_endpoint_url( 'rewards' ) ); ?>">Reward Center</a></li>
+					<?php endif; ?>
 					<li><a href="<?php echo esc_url( wc_get_account_endpoint_url( 'orders' ) ); ?>">My orders</a></li>
 					<li><a href="<?php echo esc_url( wc_get_account_endpoint_url( 'orders' ) ); ?>">Track order</a></li>
 					<li><a href="<?php echo esc_url( wc_get_account_endpoint_url( 'edit-address' ) ); ?>">Addresses</a></li>
