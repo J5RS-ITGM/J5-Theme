@@ -59,6 +59,15 @@ function j5rw_free_ship_allowed( $cart ) {
 	return (bool) apply_filters( 'j5rw_free_ship_allowed', $ok, $cart );
 }
 
+/**
+ * Points for free shipping is for tiers without a free shipping perk of their own (Base, Silver).
+ * A tier with free_ship "always" or "over" never sees it (Gold, Platinum get free shipping already).
+ */
+function j5rw_ship_points_tier_ok( $tier ) {
+	$ok = ! $tier || 'none' === ( $tier['free_ship'] ?? 'none' ) || '' === (string) ( $tier['free_ship'] ?? '' );
+	return (bool) apply_filters( 'j5rw_ship_points_tier_ok', $ok, $tier );
+}
+
 /** Points held by reward items in the cart. */
 function j5rw_held_points( $cart ) {
 	$n = 0;
@@ -163,7 +172,8 @@ add_action( 'woocommerce_before_calculate_totals', function ( $cart ) {
 			$st['ship_by']   = 'tier';
 		}
 		// Points for free shipping.
-		if ( ! $st['ship_free'] && ! empty( $red['ship_on'] ) && ! empty( $sess['ship'] ) && '' === $block && $st['ship_allowed']
+		$st['ship_points_ok'] = j5rw_ship_points_tier_ok( $t );
+		if ( ! $st['ship_free'] && ! empty( $red['ship_on'] ) && ! empty( $sess['ship'] ) && '' === $block && $st['ship_allowed'] && $st['ship_points_ok']
 			&& $avail - $st['points_used'] >= (int) $red['ship_points'] ) {
 			$st['ship_free']   = true;
 			$st['ship_by']     = 'points';
@@ -422,6 +432,7 @@ function j5rw_cart_earn_estimate( $cart ) {
 			'pid' => (int) $it['product_id'], 'vid' => (int) ( $it['variation_id'] ?? 0 ), 'qty' => (int) $it['quantity'],
 			'subtotal' => (float) ( $it['line_subtotal'] ?? 0 ), 'total' => (float) ( $it['line_total'] ?? 0 ),
 			'discounted' => (float) ( $it['line_subtotal'] ?? 0 ) > (float) ( $it['line_total'] ?? 0 ) + 0.004 || ! empty( $it['j5_reward'] ) || ! empty( $it['j5_bundle'] ),
+			'gift'       => j5rw_is_gift_card( $it['data'] ),
 		);
 	}
 	$uid = get_current_user_id();
@@ -462,7 +473,7 @@ function j5rw_render_cart_panel() {
 			</div>
 		<?php endif; ?>
 
-		<?php if ( ! empty( $red['ship_on'] ) && 'tier' !== ( $st['ship_by'] ?? '' ) ) : ?>
+		<?php if ( ! empty( $red['ship_on'] ) && 'tier' !== ( $st['ship_by'] ?? '' ) && ! empty( $st['ship_points_ok'] ) ) : ?>
 			<div class="j5rw-row">
 				<?php if ( empty( $st['ship_allowed'] ) ) : ?>
 					<p class="j5rw-hint">Free shipping with points isn't available on orders with body armor.</p>

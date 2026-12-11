@@ -210,9 +210,9 @@ function j5rw_render_account() {
 			<div class="j5rw-card">
 				<h3>Ways to Earn</h3>
 				<ul class="j5rw-ways">
-					<li><?php echo esc_html( wc_format_localized_decimal( (float) $rules['earn']['points_per_dollar'] ) ); ?> point<?php echo 1.0 === (float) $rules['earn']['points_per_dollar'] ? '' : 's'; ?> per $1 on orders<?php echo $tier && (float) ( $tier['earn_mult'] ?? 1 ) > 1 ? ' (x' . esc_html( wc_format_localized_decimal( (float) $tier['earn_mult'] ) ) . ' as ' . esc_html( $tier['name'] ) . ')' : ''; ?></li>
-					<?php if ( $a = j5rw_action( 'review' ) ) : ?><li><?php echo esc_html( number_format_i18n( (int) $a['points'] ) ); ?> points for a review of something you bought</li><?php endif; ?>
-					<?php if ( $a = j5rw_action( 'referral' ) ) : ?><li><?php echo esc_html( number_format_i18n( (int) $a['points'] ) ); ?> points per referral</li><?php endif; ?>
+					<?php foreach ( j5rw_ways_to_earn( $uid ) as $w ) : ?>
+						<li><span><?php echo esc_html( $w[0] ); ?></span> <strong><?php echo esc_html( $w[1] ); ?></strong><?php if ( '' !== $w[2] ) : ?> <em class="j5rw-done"><?php echo wp_kses( $w[2], array( 'a' => array( 'href' => array() ) ) ); ?></em><?php endif; ?></li>
+					<?php endforeach; ?>
 				</ul>
 				<p class="j5rw-hint">Lifetime: <?php echo esc_html( number_format_i18n( $life['earned'] ) ); ?> earned, <?php echo esc_html( number_format_i18n( $life['redeemed'] ) ); ?> used<?php echo (int) $rules['earn']['expire_months'] > 0 ? '. Points expire ' . (int) $rules['earn']['expire_months'] . ' months after they are earned.' : '.'; ?></p>
 			</div>
@@ -281,7 +281,7 @@ function j5rw_product_points( $product, $price = null ) {
 	$pid  = $product->get_parent_id() ?: $product->get_id();
 	$vid  = $product->get_parent_id() ? $product->get_id() : 0;
 	$p    = null === $price ? (float) $product->get_price() : (float) $price;
-	$calc = j5rw_points_for_lines( j5rw_rules(), array( 'x' => array( 'pid' => $pid, 'vid' => $vid, 'qty' => 1, 'subtotal' => $p, 'total' => $p, 'discounted' => false ) ), wp_date( 'Y-m-d' ), $uid ? j5rw_tier_mult( $uid ) : 1.0 );
+	$calc = j5rw_points_for_lines( j5rw_rules(), array( 'x' => array( 'pid' => $pid, 'vid' => $vid, 'qty' => 1, 'subtotal' => $p, 'total' => $p, 'discounted' => false, 'gift' => j5rw_is_gift_card( $product ) ) ), wp_date( 'Y-m-d' ), $uid ? j5rw_tier_mult( $uid ) : 1.0 );
 	return $calc['points'];
 }
 

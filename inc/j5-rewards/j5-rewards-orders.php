@@ -33,6 +33,7 @@ function j5rw_order_lines( $order ) {
 			'subtotal'   => (float) $it->get_subtotal(),
 			'total'      => (float) $it->get_total(),
 			'discounted' => $discounted,
+			'gift'       => j5rw_is_gift_card( $it->get_product() ),
 		);
 	}
 	return $lines;
@@ -82,6 +83,7 @@ add_action( 'woocommerce_order_status_changed', function ( $order_id, $from, $to
 	if ( in_array( $to, array( 'cancelled', 'refunded', 'failed' ), true ) ) {
 		j5rw_return_used( $order );
 		if ( 'refunded' === $to ) j5rw_take_back( $order, null );
+		do_action( 'j5rw_order_reversed', $uid, $order, $to ); // first order bonus back on a full refund
 		return;
 	}
 	if ( ! in_array( $to, j5rw_award_statuses(), true ) || '' !== (string) $order->get_meta( '_j5rw_awarded' ) ) return;
@@ -93,7 +95,8 @@ add_action( 'woocommerce_order_status_changed', function ( $order_id, $from, $to
 	$order->update_meta_data( '_j5rw_line_pts', wp_json_encode( $pending['lines'] ?? array() ) );
 	if ( $pts > 0 ) j5rw_add_points( $uid, $pts, 'earn', array( 'order_id' => $order_id, 'note' => 'Order #' . $order->get_order_number() ) );
 	j5rw_recalc_tier( $uid );
-	j5rw_maybe_pay_referral( $uid, $order );
+	$order->save();
+	do_action( 'j5rw_order_awarded', $uid, $order ); // first order, order milestones, referral (j5-rewards-actions.php)
 	j5rw_write_report( $order, $pts );
 	$order->save();
 }, 20, 4 );
@@ -189,79 +192,8 @@ function j5rw_write_report( $order, $earned ) {
 	$order->update_meta_data( $key, wp_json_encode( $out ) );
 }
 
-/* -------------------------------------------------------------------------
- * 2. Actions: account, review, referral
- * ---------------------------------------------------------------------- */
-
-function j5rw_action( $name ) {
-	$a = j5rw_rules()['actions'][ $name ] ?? null;
-	return is_array( $a ) && ! empty( $a['on'] ) && (int) ( $a['points'] ?? 0 ) > 0 ? $a : null;
-}
-
-add_action( 'user_register', function ( $user_id ) {
-	// Referral cookie -> who referred this customer.
-	if ( ! empty( $_COOKIE['j5rw_ref'] ) ) {
-		$code = sanitize_key( wp_unslash( $_COOKIE['j5rw_ref'] ) );
-		$ref  = get_users( array( 'meta_key' => '_j5rw_ref', 'meta_value' => $code, 'number' => 1, 'fields' => 'ID' ) );
-		if ( $ref && (int) $ref[0] !== (int) $user_id ) update_user_meta( $user_id, '_j5rw_referred_by', (int) $ref[0] );
-	}
-	if ( ! j5rw_enabled() || ! ( $a = j5rw_action( 'account' ) ) || get_user_meta( $user_id, '_j5rw_account_done', true ) ) return;
-	update_user_meta( $user_id, '_j5rw_account_done', 1 );
-	j5rw_add_points( $user_id, (int) $a['points'], 'action', array( 'ref' => 'account', 'note' => 'Account created' ) );
-}, 20 );
-
-/** Approved review of a product the customer bought: once per product. */
-function j5rw_maybe_review_points( $comment ) {
-	$comment = get_comment( $comment );
-	if ( ! $comment || '1' !== (string) $comment->comment_approved || ! (int) $comment->user_id || ! j5rw_enabled() ) return;
-	if ( 'product' !== get_post_type( $comment->comment_post_ID ) || ( $comment->comment_type && 'review' !== $comment->comment_type ) ) return;
-	$a = j5rw_action( 'review' );
-	if ( ! $a ) return;
-	$uid  = (int) $comment->user_id;
-	$pid  = (int) $comment->comment_post_ID;
-	$done = (array) get_user_meta( $uid, '_j5rw_reviewed', true );
-	if ( in_array( $pid, $done, true ) ) return;
-	if ( (int) ( $a['limit'] ?? 0 ) > 0 && count( $done ) >= (int) $a['limit'] ) return;
-	$u = get_userdata( $uid );
-	if ( ! function_exists( 'wc_customer_bought_product' ) || ! wc_customer_bought_product( $u ? $u->user_email : '', $uid, $pid ) ) return;
-	$done[] = $pid;
-	update_user_meta( $uid, '_j5rw_reviewed', array_values( array_unique( array_map( 'intval', $done ) ) ) );
-	j5rw_add_points( $uid, (int) $a['points'], 'action', array( 'ref' => 'review:' . $pid, 'note' => 'Review: ' . get_the_title( $pid ) ) );
-}
-add_action( 'comment_post', function ( $id, $approved ) { if ( 1 === $approved || '1' === $approved ) j5rw_maybe_review_points( $id ); }, 20, 2 );
-add_action( 'transition_comment_status', function ( $new, $old, $comment ) { if ( 'approved' === $new ) j5rw_maybe_review_points( $comment ); }, 20, 3 );
-
-/** Share link code (created on first use). */
-function j5rw_ref_code( $user_id ) {
-	$c = (string) get_user_meta( $user_id, '_j5rw_ref', true );
-	if ( '' === $c ) {
-		$c = strtolower( wp_generate_password( 8, false, false ) );
-		update_user_meta( $user_id, '_j5rw_ref', $c );
-	}
-	return $c;
-}
-function j5rw_ref_link( $user_id ) {
-	return add_query_arg( 'j5ref', j5rw_ref_code( $user_id ), home_url( '/' ) );
-}
-
-add_action( 'init', function () {
-	if ( empty( $_GET['j5ref'] ) || is_user_logged_in() ) return;
-	$code = sanitize_key( wp_unslash( $_GET['j5ref'] ) );
-	if ( strlen( $code ) < 6 || headers_sent() ) return;
-	setcookie( 'j5rw_ref', $code, array( 'expires' => time() + 30 * DAY_IN_SECONDS, 'path' => COOKIEPATH ?: '/', 'secure' => is_ssl(), 'httponly' => true, 'samesite' => 'Lax' ) );
-} );
-
-/** A referred customer's first order reaching the award point pays the referrer. */
-function j5rw_maybe_pay_referral( $uid, $order ) {
-	$a   = j5rw_action( 'referral' );
-	$ref = (int) get_user_meta( $uid, '_j5rw_referred_by', true );
-	if ( ! $a || ! $ref || get_user_meta( $uid, '_j5rw_referral_paid', true ) ) return;
-	$count = (int) get_user_meta( $ref, '_j5rw_referrals_paid', true );
-	update_user_meta( $uid, '_j5rw_referral_paid', 1 );
-	if ( (int) ( $a['limit'] ?? 0 ) > 0 && $count >= (int) $a['limit'] ) return;
-	update_user_meta( $ref, '_j5rw_referrals_paid', $count + 1 );
-	j5rw_add_points( $ref, (int) $a['points'], 'referral', array( 'order_id' => $order->get_id(), 'ref' => 'user:' . $uid, 'note' => 'Referral' ) );
-}
+/* Section 2 (actions: account, first order, reviews, referral, newsletter, milestones, anniversary)
+ * lives in j5-rewards-actions.php (WC_REWARDS_CONTRACT_ADDENDUM_2). */
 
 /* -------------------------------------------------------------------------
  * 3. Routes back to DP

@@ -141,7 +141,7 @@ function j5rw_birthday_run() {
 		update_user_meta( $uid, '_j5rw_bday_year', substr( $today, 0, 4 ) );
 		if ( 'award' !== $dec ) continue;
 		update_user_meta( $uid, '_j5rw_bday_count', (int) get_user_meta( $uid, '_j5rw_bday_count', true ) + 1 );
-		j5rw_add_points( $uid, (int) $a['points'], 'action', array( 'ref' => 'birthday:' . substr( $today, 0, 4 ), 'note' => 'Birthday bonus' ) );
+		j5rw_add_points( $uid, (int) $a['points'], 'action', array( 'ref' => 'action:birthday:' . substr( $today, 0, 4 ), 'note' => 'Birthday bonus' ) );
 		$n++;
 	}
 	return $n;

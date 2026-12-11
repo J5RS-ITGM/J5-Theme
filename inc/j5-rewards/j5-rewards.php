@@ -15,6 +15,7 @@
  *                           products), tier perks, cart / checkout panel
  *   j5-rewards-account.php  My Account > Reward Center, product page "Earn N points",
  *                           reward catalog shortcode, order emails
+ *   j5-rewards-actions.php  WC_REWARDS_CONTRACT_ADDENDUM_2: points for actions (list from DP)
  *   j5-rewards-perks.php    WC_REWARDS_CONTRACT_ADDENDUM_1: birthday bonus, faster shipping
  *                           upgrade, member coupon each period
  *
@@ -36,8 +37,8 @@
  *   - Store credit is a negative, non-taxable "Store credit" fee line, the only way to
  *     pay shipping and tax. Points off and the tier discount are coupons (j5-points,
  *     j5-tier), so they sit on the lines like every other J5 discount.
- *   - actions.review.limit / actions.referral.limit: how many times one customer can
- *     earn it (0 = no limit). actions.account is once per customer.
+ *   - Actions follow ADDENDUM_2 (j5-rewards-actions.php): once-only is decided by the ledger ref
+ *     "action:<type>[:detail]", never by the DP key.
  *
  * @package j5-theme
  */
@@ -74,6 +75,25 @@ function j5rw_put_rules( WP_REST_Request $request ) {
 	}
 	if ( isset( $b['tiers']['basis'] ) && ! in_array( $b['tiers']['basis'], array( 'spend', 'orders' ), true ) ) {
 		return new WP_REST_Response( array( 'ok' => false, 'error' => 'tiers.basis must be spend or orders.' ), 400 );
+	}
+	if ( isset( $b['actions'] ) && is_array( $b['actions'] ) && array_keys( $b['actions'] ) === range( 0, count( $b['actions'] ) - 1 ) ) {
+		$seen = array();
+		foreach ( $b['actions'] as $i => $a ) {
+			$type = (string) ( $a['type'] ?? '' );
+			if ( ! in_array( $type, j5rw_action_types(), true ) ) {
+				return new WP_REST_Response( array( 'ok' => false, 'error' => "actions {$i}: type must be one of " . implode( ', ', j5rw_action_types() ) . '.' ), 400 );
+			}
+			if ( (int) ( $a['points'] ?? 0 ) <= 0 ) {
+				return new WP_REST_Response( array( 'ok' => false, 'error' => "actions {$i}: points must be more than 0." ), 400 );
+			}
+			$k = $type;
+			if ( 'order_milestone' === $type ) {
+				if ( (int) ( $a['order_number'] ?? 0 ) < 1 ) return new WP_REST_Response( array( 'ok' => false, 'error' => "actions {$i}: order_milestone needs order_number 1 or more." ), 400 );
+				$k .= ':' . (int) $a['order_number'];
+			}
+			if ( isset( $seen[ $k ] ) ) return new WP_REST_Response( array( 'ok' => false, 'error' => "actions {$i}: {$k} is in the list twice." ), 400 );
+			$seen[ $k ] = 1;
+		}
 	}
 	foreach ( (array) ( $b['tiers']['levels'] ?? array() ) as $i => $l ) {
 		if ( isset( $l['coupon_period'] ) && null !== $l['coupon_period'] && ! in_array( $l['coupon_period'], array( 'month', 'quarter', 'year' ), true ) ) {
@@ -345,6 +365,24 @@ function j5rw_points_for_value( $dollars ) {
 	return $v > 0 ? (int) ceil( round( (float) $dollars * 100 / $v, 4 ) ) : 0;
 }
 
+/**
+ * Gift cards never earn (store rule, Dec 2026). Matches the product types the common gift card
+ * plugins use and any product in a "gift card(s)" category. Add more with j5rw_is_gift_card.
+ * Shipping, tax and fees (card fee included) never earn because only product lines count.
+ */
+function j5rw_is_gift_card( $product ) {
+	if ( ! $product instanceof WC_Product ) return false;
+	$parent = $product->get_parent_id() ? wc_get_product( $product->get_parent_id() ) : $product;
+	$types  = array( 'gift-card', 'giftcard', 'gift_card', 'pw-gift-card', 'wgm_gift_card', 'yith_gift_card', 'ywgc-gift-card', 'woo_gift_card' );
+	$is     = $parent && in_array( $parent->get_type(), $types, true );
+	if ( ! $is && $parent ) {
+		foreach ( wp_get_post_terms( $parent->get_id(), 'product_cat', array( 'fields' => 'slugs' ) ) as $slug ) {
+			if ( preg_match( '/^(e-?)?gift-?cards?$/', (string) $slug ) ) { $is = true; break; }
+		}
+	}
+	return (bool) apply_filters( 'j5rw_is_gift_card', $is, $product );
+}
+
 /** Bonus multiplier and flat points per unit for a product on a date. */
 function j5rw_bonus_for( $rules, $pid, $vid, $date ) {
 	$mult = 1.0;
@@ -377,7 +415,8 @@ function j5rw_points_for_lines( $rules, $lines, $date, $tier_mult = 1.0 ) {
 		$pts = 0.0;
 		$no  = $rules['rules']['no_earn_wc_product_ids'];
 		$skip = in_array( (int) $l['pid'], $no, true ) || ( ! empty( $l['vid'] ) && in_array( (int) $l['vid'], $no, true ) )
-			|| ( empty( $rules['rules']['earn_on_discounted'] ) && ! empty( $l['discounted'] ) );
+			|| ( empty( $rules['rules']['earn_on_discounted'] ) && ! empty( $l['discounted'] ) )
+			|| ! empty( $l['gift'] ); // gift cards never earn
 		if ( ! $skip ) {
 			list( $mult, $add ) = j5rw_bonus_for( $rules, $l['pid'], $l['vid'] ?? 0, $date );
 			$base = $ppd * max( 0, (float) ( $after ? $l['total'] : $l['subtotal'] ) );
@@ -508,6 +547,7 @@ function j5rw_member_row( $user_id ) {
 }
 
 require_once __DIR__ . '/j5-rewards-orders.php';
+require_once __DIR__ . '/j5-rewards-actions.php'; // ADDENDUM_2: actions list (account, first order, reviews, referral, newsletter, milestones, anniversary)
 require_once __DIR__ . '/j5-rewards-cart.php';
 require_once __DIR__ . '/j5-rewards-account.php';
 require_once __DIR__ . '/j5-rewards-perks.php'; // ADDENDUM_1: birthday, ship upgrade, member coupon
