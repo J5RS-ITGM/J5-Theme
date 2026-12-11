@@ -679,6 +679,7 @@ function j5dl_render_product_deals( $product ) {
 		if ( ! $on_buy && ! $on_get ) continue;
 		$text = j5dl_text( $d );
 		if ( ! empty( $d['display']['popup'] ) ) { j5dl_render_popup( $d, $on_buy, $pid ); continue; }
+		if ( $on_buy ) continue; // J5-DEAL-UI: buy side shows the deal tag under the price and the opt-in in the add to cart form
 		echo '<div class="j5-deal-callout"><span class="j5-deal-callout__tag">Deal</span><p class="j5-deal-callout__text">' . esc_html( $text ) . '</p>';
 		if ( $on_buy ) {
 			$targets = j5dl_side_targets( $d['get'], $pid );
@@ -791,6 +792,58 @@ function j5dl_declined( $id ) {
 	return ! empty( $d[ (string) $id ] );
 }
 
+/* J5-DEAL-UI (Dec 10 2026): shared reward rows, nicer offer panel, product page deal tag + opt-in. */
+
+/** "Free" or the reward price for one unit at $price. */
+function j5dl_reward_price_html( $d, $price ) {
+	$price = (float) $price;
+	$off   = j5dl_unit_discount( $d['reward'], $price );
+	if ( $off <= 0 ) return wc_price( $price );
+	$now = max( 0, $price - $off );
+	return '<del>' . wc_price( $price ) . '</del> <ins>' . ( $now <= 0 ? 'Free' : wc_price( $now ) ) . '</ins>';
+}
+
+/**
+ * One reward row (offer panel and product page opt-in).
+ * $names: choose (radio name), pick (select/hidden name for this row), id (unique id prefix).
+ */
+function j5dl_offer_row_html( $d, $o, $n, $names ) {
+	$opts = function_exists( 'j5bd_component_options' ) ? array_values( array_filter( j5bd_component_options( $o['p'] ), function ( $x ) { return 'out' !== $x['state']; } ) ) : array();
+	$rid  = $names['id'] . '-' . $n;
+	$img  = '';
+	if ( $opts ) {
+		$first = j5bd_variant_product( $o['p'], $o['p']['variants'][ $opts[0]['i'] ] );
+		$iid   = $first ? ( $first->get_image_id() ?: ( $first->get_parent_id() ? get_post_thumbnail_id( $first->get_parent_id() ) : 0 ) ) : 0;
+		if ( $iid ) $img = wp_get_attachment_image( $iid, 'thumbnail', false, array( 'alt' => '', 'loading' => 'lazy' ) );
+	}
+	ob_start();
+	?>
+	<li class="j5-kit__item<?php echo $opts ? '' : ' is-out'; ?>">
+		<?php if ( $o['choose'] ) : ?><input type="radio" class="j5-kit__radio" name="<?php echo esc_attr( $names['choose'] ); ?>" value="<?php echo (int) $o['gi']; ?>" id="<?php echo esc_attr( $rid ); ?>" <?php checked( 0, $n ); ?> <?php disabled( ! $opts ); ?>><?php endif; ?>
+		<span class="j5-kit__img"><?php echo $img; // core image markup ?></span>
+		<span class="j5-kit__info">
+			<label for="<?php echo esc_attr( $rid ); ?>" class="j5-kit__name"><?php echo esc_html( ( $o['qty'] > 1 ? $o['qty'] . ' x ' : '' ) . ( $o['p']['name'] ?? '' ) ); ?></label>
+			<?php if ( ! $opts ) : ?>
+				<span class="j5-kit__oos">Out of stock<?php echo $o['choose'] ? '' : ', left out'; ?></span>
+			<?php elseif ( 1 === count( $opts ) ) : ?>
+				<input type="hidden" name="<?php echo esc_attr( $names['pick'] ); ?>" value="<?php echo (int) $opts[0]['i']; ?>">
+				<?php if ( $opts[0]['attrs'] ) : ?><span class="j5-kit__opt"><?php echo esc_html( $opts[0]['text'] ); ?></span><?php endif; ?>
+			<?php else : ?>
+				<select class="j5-kit__select" name="<?php echo esc_attr( $names['pick'] ); ?>" aria-label="<?php echo esc_attr( 'Options for ' . ( $o['p']['name'] ?? '' ) ); ?>">
+					<?php foreach ( $opts as $x ) : ?><option value="<?php echo (int) $x['i']; ?>"><?php echo esc_html( $x['text'] . ( 'special' === $x['state'] ? ' · Special order' : '' ) ); ?></option><?php endforeach; ?>
+				</select>
+			<?php endif; ?>
+		</span>
+		<?php if ( $opts ) : ?><span class="j5-kit__price"><?php echo wp_kses_post( j5dl_reward_price_html( $d, $opts[0]['price'] ) ); ?></span><?php endif; ?>
+	</li>
+	<?php
+	return ob_get_clean();
+}
+
+function j5dl_gift_icon() {
+	return '<span class="j5-kit__icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4"/><path d="M12 8v13M19 12v9H5v-9"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></span>';
+}
+
 /** Offer panel in the cart (display.cart) or at checkout (display.checkout). */
 function j5dl_render_offers( $where ) {
 	if ( ! function_exists( 'WC' ) || ! WC()->cart || WC()->cart->is_empty() ) return;
@@ -799,30 +852,19 @@ function j5dl_render_offers( $where ) {
 		if ( empty( $d['display'][ $where ] ) || j5dl_declined( $d['id'] ) ) continue;
 		$offer = j5dl_offer( $d, $lines );
 		if ( ! $offer ) continue;
-		$id = sanitize_title( (string) $d['id'] );
+		$id  = sanitize_title( (string) $d['id'] );
+		$kit = 'all' === $d['get']['mode'];
 		?>
 		<form class="j5-kit" id="j5-kit-<?php echo esc_attr( $id ); ?>" method="post" action="">
-			<div class="j5-kit__head"><span class="j5-deal-callout__tag">Deal</span><strong><?php echo esc_html( j5dl_text( $d ) ); ?></strong></div>
-			<p class="j5rw-hint"><?php echo 'all' === $d['get']['mode'] ? 'Your order qualifies. These items come with it:' : 'Your order qualifies. Pick your reward:'; ?></p>
+			<div class="j5-kit__head">
+				<?php echo j5dl_gift_icon(); // fixed markup ?>
+				<div class="j5-kit__headtext">
+					<span class="j5-kit__eyebrow"><?php echo $kit ? 'Your Order Qualifies' : 'Your Order Qualifies: Pick One'; ?></span>
+					<strong class="j5-kit__title"><?php echo esc_html( j5dl_text( $d ) ); ?></strong>
+				</div>
+			</div>
 			<ul class="j5-kit__items">
-			<?php foreach ( $offer as $n => $o ) :
-				$opts = function_exists( 'j5bd_component_options' ) ? array_values( array_filter( j5bd_component_options( $o['p'] ), function ( $x ) { return 'out' !== $x['state']; } ) ) : array();
-				?>
-				<li class="j5-kit__item">
-					<?php if ( $o['choose'] ) : ?><input type="radio" name="j5dl_choose" value="<?php echo (int) $o['gi']; ?>" id="j5k-<?php echo esc_attr( $id . '-' . $n ); ?>" <?php checked( 0, $n ); ?> <?php disabled( ! $opts ); ?>><?php endif; ?>
-					<label for="j5k-<?php echo esc_attr( $id . '-' . $n ); ?>" class="j5-kit__name"><?php echo esc_html( ( $o['qty'] > 1 ? $o['qty'] . ' x ' : '' ) . ( $o['p']['name'] ?? '' ) ); ?></label>
-					<?php if ( ! $opts ) : ?>
-						<span class="j5-kit__oos">Out of stock<?php echo $o['choose'] ? '' : ', left out of your kit'; ?></span>
-					<?php elseif ( 1 === count( $opts ) ) : ?>
-						<input type="hidden" name="j5dl_pick[<?php echo (int) $o['gi']; ?>]" value="<?php echo (int) $opts[0]['i']; ?>">
-						<?php if ( $opts[0]['attrs'] ) : ?><span class="j5rw-hint"><?php echo esc_html( $opts[0]['text'] ); ?></span><?php endif; ?>
-					<?php else : ?>
-						<select name="j5dl_pick[<?php echo (int) $o['gi']; ?>]" aria-label="<?php echo esc_attr( 'Options for ' . ( $o['p']['name'] ?? '' ) ); ?>">
-							<?php foreach ( $opts as $x ) : ?><option value="<?php echo (int) $x['i']; ?>"><?php echo esc_html( $x['text'] . ( 'special' === $x['state'] ? ' · Special order' : '' ) ); ?></option><?php endforeach; ?>
-						</select>
-					<?php endif; ?>
-				</li>
-			<?php endforeach; ?>
+				<?php foreach ( $offer as $n => $o ) echo j5dl_offer_row_html( $d, $o, $n, array( 'choose' => 'j5dl_choose', 'pick' => 'j5dl_pick[' . (int) $o['gi'] . ']', 'id' => 'j5k-' . $id ) ); // escaped inside ?>
 			</ul>
 			<?php wp_nonce_field( 'j5dl_kit', 'j5dl_nonce' ); ?>
 			<input type="hidden" name="j5dl_kit" value="<?php echo esc_attr( (string) $d['id'] ); ?>">
@@ -834,8 +876,143 @@ function j5dl_render_offers( $where ) {
 		<?php
 	}
 }
-add_action( 'woocommerce_before_cart', function () { j5dl_render_offers( 'cart' ); }, 20 );
+// Cart: inside the cart container, under the "Your Cart" heading (was above the page, wider than the cart).
+add_action( 'woocommerce_before_cart_table', function () { j5dl_render_offers( 'cart' ); }, 5 );
 add_action( 'woocommerce_before_checkout_form', function () { j5dl_render_offers( 'checkout' ); }, 5 );
+
+/** Cart page: drop the "your order qualifies" notice when the offer panel for that deal is on the same page. */
+add_action( 'woocommerce_before_cart', function () {
+	if ( ! function_exists( 'wc_get_notices' ) ) return;
+	$all = wc_get_notices();
+	if ( empty( $all['notice'] ) ) return;
+	$lines = WC()->cart ? j5dl_cart_lines( WC()->cart ) : array();
+	$panel = array();
+	foreach ( j5dl_live_deals() as $d ) {
+		if ( ! empty( $d['display']['cart'] ) && ! j5dl_declined( $d['id'] ) && j5dl_offer( $d, $lines ) ) $panel[ (string) $d['id'] ] = 1;
+	}
+	$keep = array();
+	foreach ( $all['notice'] as $nt ) {
+		$did = is_array( $nt ) && isset( $nt['data']['j5dl_deal'] ) ? (string) $nt['data']['j5dl_deal'] : null;
+		if ( null !== $did && isset( $panel[ $did ] ) ) continue;
+		$keep[] = $nt;
+	}
+	$all['notice'] = $keep;
+	wc_set_notices( $all );
+}, 1 );
+
+/* ---------- Product page: deal tag under the price + opt-in inside the add to cart form ---------- */
+
+/** Deals where this product is on the buy side, with the variation ids that qualify (empty = the whole product). */
+function j5dl_buy_deals_for( $product ) {
+	$out = array();
+	if ( ! $product instanceof WC_Product ) return $out;
+	$pid = $product->get_id();
+	foreach ( j5dl_live_deals() as $d ) {
+		if ( ! j5dl_side_has_product( $d['buy'], $pid ) ) continue;
+		$vids = array();
+		if ( $product->is_type( 'variable' ) ) {
+			$all = true;
+			foreach ( $product->get_children() as $vid ) {
+				$v = wc_get_product( $vid );
+				if ( $v && j5dl_line_matches_side( $pid, $vid, $v->get_sku(), $d['buy'] ) ) $vids[] = (int) $vid; else $all = false;
+			}
+			if ( ! $vids ) continue;
+			if ( $all ) $vids = array();
+		}
+		$out[] = array( 'd' => $d, 'vids' => $vids );
+	}
+	return $out;
+}
+
+/** Gold deal tag under the price (buy side: what comes with it; get side: the deal wording). */
+function j5dl_render_deal_tag( $product ) {
+	if ( ! $product instanceof WC_Product ) return;
+	$pid  = $product->get_id();
+	$done = array();
+	foreach ( j5dl_buy_deals_for( $product ) as $x ) {
+		$d = $x['d'];
+		$done[ (string) $d['id'] ] = 1;
+		echo '<a class="j5-deal-tag" href="#j5-deal-optin-' . esc_attr( sanitize_title( (string) $d['id'] ) ) . '"><span class="j5-deal-callout__tag">Deal</span> ' . esc_html( j5dl_text( $d ) ) . '</a>';
+	}
+	foreach ( j5dl_live_deals() as $d ) {
+		if ( isset( $done[ (string) $d['id'] ] ) || ! j5dl_side_has_product( $d['get'], $pid ) ) continue;
+		$t = j5dl_side_targets( $d['buy'], $pid );
+		$href = $t ? get_permalink( key( $t ) ) : '';
+		echo '<' . ( $href ? 'a href="' . esc_url( $href ) . '"' : 'span' ) . ' class="j5-deal-tag"><span class="j5-deal-callout__tag">Deal</span> ' . esc_html( j5dl_text( $d ) ) . '</' . ( $href ? 'a' : 'span' ) . '>';
+	}
+}
+
+/** Opt-in box inside the add to cart form: the deal's items, ticked by default, added with the product. */
+function j5dl_render_product_optin( $product ) {
+	foreach ( j5dl_buy_deals_for( $product ) as $x ) {
+		$d   = $x['d'];
+		$id  = sanitize_title( (string) $d['id'] );
+		$kit = 'all' === $d['get']['mode'];
+		// What one qualifying purchase earns: every kit product, or one pick.
+		$rows = array();
+		foreach ( (array) $d['get']['products'] as $gi => $gp ) $rows[] = array( 'gi' => $gi, 'p' => $gp, 'qty' => $kit ? max( 1, (int) $gp['qty'] ) : 1, 'choose' => ! $kit );
+		if ( ! $rows ) continue;
+		?>
+		<div class="j5-kit j5-kit--optin" id="j5-deal-optin-<?php echo esc_attr( $id ); ?>"<?php echo $x['vids'] ? ' data-j5dl-vids="' . esc_attr( wp_json_encode( $x['vids'] ) ) . '" hidden' : ''; ?>>
+			<label class="j5-kit__head j5-kit__toggle">
+				<input type="checkbox" class="j5-kit__check" name="j5dl_pd[<?php echo esc_attr( (string) $d['id'] ); ?>]" value="1" checked>
+				<span class="j5-kit__headtext">
+					<span class="j5-kit__eyebrow">Deal With This Item</span>
+					<strong class="j5-kit__title"><?php echo esc_html( j5dl_text( $d ) ); ?></strong>
+					<span class="j5-kit__sub"><?php echo $kit ? 'Add these to my cart with it:' : 'Add my pick to my cart with it:'; ?></span>
+				</span>
+			</label>
+			<ul class="j5-kit__items">
+				<?php foreach ( $rows as $n => $o ) echo j5dl_offer_row_html( $d, $o, $n, array( 'choose' => 'j5dl_pd_choose[' . $d['id'] . ']', 'pick' => 'j5dl_pd_pick[' . $d['id'] . '][' . (int) $o['gi'] . ']', 'id' => 'j5pd-' . $id ) ); // escaped inside ?>
+			</ul>
+		</div>
+		<?php
+	}
+	static $js = false;
+	if ( $js ) return;
+	$js = true;
+	// Variable products: show the box (and the tag) only for options that qualify; untick hides the items.
+	wc_enqueue_js( "(function($){function sync(vid){\$('[data-j5dl-vids]').each(function(){var ids=JSON.parse(this.getAttribute('data-j5dl-vids')||'[]');var on=!!vid&&ids.indexOf(parseInt(vid,10))>-1;this.hidden=!on;\$(this).find('input,select').prop('disabled',!on);});}\$('.variations_form').on('found_variation',function(e,v){sync(v&&v.variation_id);}).on('reset_data',function(){sync(0);});sync(0);\$(document).on('change','.j5-kit__check',function(){\$(this).closest('.j5-kit').toggleClass('is-off',!this.checked);});})(jQuery);" );
+}
+
+/** Add to cart with the opt-in ticked: add the deal items right after the qualifying product. */
+add_action( 'woocommerce_add_to_cart', function ( $key, $product_id, $qty, $variation_id, $variation, $data ) {
+	static $busy = false;
+	if ( $busy || empty( $_POST['j5dl_pd'] ) || ! is_array( $_POST['j5dl_pd'] ) || ! empty( $data['j5_kit'] ) || ! WC()->cart ) return;
+	$busy   = true;
+	$want   = array_map( 'strval', array_keys( wp_unslash( $_POST['j5dl_pd'] ) ) );
+	$picksA = isset( $_POST['j5dl_pd_pick'] ) && is_array( $_POST['j5dl_pd_pick'] ) ? wp_unslash( $_POST['j5dl_pd_pick'] ) : array();
+	$chooseA = isset( $_POST['j5dl_pd_choose'] ) && is_array( $_POST['j5dl_pd_choose'] ) ? wp_unslash( $_POST['j5dl_pd_choose'] ) : array();
+	$p = wc_get_product( $variation_id ?: $product_id );
+	foreach ( j5dl_live_deals() as $d ) {
+		$did = (string) $d['id'];
+		if ( ! in_array( $did, $want, true ) || ! $p || ! j5dl_line_matches_side( $product_id, $variation_id, $p->get_sku(), $d['buy'] ) ) continue;
+		$picks  = array_map( 'intval', (array) ( $picksA[ $did ] ?? array() ) );
+		$choose = isset( $chooseA[ $did ] ) ? (int) $chooseA[ $did ] : null;
+		$added  = j5dl_add_offer_items( $d, $picks, $choose );
+		if ( $added ) wc_add_notice( esc_html( (string) $d['name'] ) . ': added to your cart.', 'success' );
+	}
+	$busy = false;
+}, 25, 6 );
+
+/** Add a deal's missing reward items to the cart. Returns lines added. */
+function j5dl_add_offer_items( $d, $picks, $choose ) {
+	$added = 0;
+	foreach ( j5dl_offer( $d, j5dl_cart_lines( WC()->cart ) ) as $o ) {
+		if ( $o['choose'] && null !== $choose && $choose !== (int) $o['gi'] ) continue;
+		if ( $o['choose'] && null === $choose && $added ) continue;
+		$v = $o['p']['variants'][ $picks[ $o['gi'] ] ?? -1 ] ?? null;
+		$p = $v && function_exists( 'j5bd_variant_product' ) ? j5bd_variant_product( $o['p'], $v ) : null;
+		if ( ! $p || ! j5bd_buyable( $p ) ) {
+			wc_add_notice( esc_html( $o['p']['name'] ?? 'An item' ) . ' is out of stock and was left out.', 'notice' );
+			continue;
+		}
+		$pid = $p->get_parent_id() ?: $p->get_id();
+		$vid = $p->get_parent_id() ? $p->get_id() : 0;
+		if ( WC()->cart->add_to_cart( $pid, (int) $o['qty'], $vid, $vid ? $p->get_variation_attributes() : array(), array( 'j5_kit' => array( 'deal' => (string) $d['id'], 'u' => wp_generate_uuid4() ) ) ) ) $added++;
+	}
+	return $added;
+}
 
 /** Add the kit / reward (or decline it). Items are ordinary lines tagged j5_kit. */
 add_action( 'wp_loaded', function () {
@@ -855,19 +1032,7 @@ add_action( 'wp_loaded', function () {
 	}
 	$picks  = isset( $_POST['j5dl_pick'] ) && is_array( $_POST['j5dl_pick'] ) ? array_map( 'intval', wp_unslash( $_POST['j5dl_pick'] ) ) : array();
 	$choose = isset( $_POST['j5dl_choose'] ) ? (int) $_POST['j5dl_choose'] : null;
-	$added  = 0;
-	foreach ( j5dl_offer( $d, j5dl_cart_lines( WC()->cart ) ) as $o ) {
-		if ( $o['choose'] && $choose !== (int) $o['gi'] ) continue;
-		$v = $o['p']['variants'][ $picks[ $o['gi'] ] ?? -1 ] ?? null;
-		$p = $v && function_exists( 'j5bd_variant_product' ) ? j5bd_variant_product( $o['p'], $v ) : null;
-		if ( ! $p || ! j5bd_buyable( $p ) ) {
-			wc_add_notice( esc_html( $o['p']['name'] ?? 'An item' ) . ' is out of stock and was left out.', 'notice' );
-			continue;
-		}
-		$pid = $p->get_parent_id() ?: $p->get_id();
-		$vid = $p->get_parent_id() ? $p->get_id() : 0;
-		if ( WC()->cart->add_to_cart( $pid, (int) $o['qty'], $vid, $vid ? $p->get_variation_attributes() : array(), array( 'j5_kit' => array( 'deal' => (string) $d['id'], 'u' => wp_generate_uuid4() ) ) ) ) $added++;
-	}
+	$added  = j5dl_add_offer_items( $d, $picks, $choose );
 	if ( $added ) wc_add_notice( esc_html( (string) $d['name'] ) . ': added to your cart.', 'success' );
 	wp_safe_redirect( $back );
 	exit;
@@ -909,7 +1074,7 @@ add_action( 'woocommerce_add_to_cart', function ( $key, $product_id, $qty, $vari
 	$lines = j5dl_cart_lines( WC()->cart );
 	foreach ( j5dl_live_deals() as $d ) {
 		if ( empty( $d['display']['cart'] ) || ! $p || ! j5dl_line_matches_side( $product_id, $variation_id, $p->get_sku(), $d['buy'] ) || ! j5dl_offer( $d, $lines ) ) continue;
-		wc_add_notice( esc_html( j5dl_text( $d ) ) . ' <a class="button wc-forward" href="' . esc_url( wc_get_cart_url() . '#j5-kit-' . sanitize_title( (string) $d['id'] ) ) . '">' . esc_html( j5dl_take_label( $d ) ) . '</a>', 'notice' );
+		wc_add_notice( esc_html( j5dl_text( $d ) ) . ' <a class="button wc-forward" href="' . esc_url( wc_get_cart_url() . '#j5-kit-' . sanitize_title( (string) $d['id'] ) ) . '">' . esc_html( j5dl_take_label( $d ) ) . '</a>', 'notice', array( 'j5dl_deal' => (string) $d['id'] ) );
 	}
 }, 30, 6 );
 

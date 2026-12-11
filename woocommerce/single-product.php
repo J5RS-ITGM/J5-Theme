@@ -212,6 +212,10 @@ get_header();
                 if ( ! $j5_not_buyable && function_exists( 'j5rw_render_earn_line' ) ) {
                     j5rw_render_earn_line( $product );
                 }
+                // Deal tag under the price (buy side jumps to the opt-in in the form). See inc/j5-deals.php. J5-DEAL-UI
+                if ( ! $j5_not_buyable && function_exists( 'j5dl_render_deal_tag' ) ) {
+                    j5dl_render_deal_tag( $product );
+                }
                 ?>
                 <?php
                 // Retired (closeout / discontinued): "No longer carried" panel instead of price, stock and cart (hidden via body.j5-retired). See inc/j5-closeout.php.
@@ -402,6 +406,10 @@ get_header();
                          * right above Add to Cart, so it reads as the last step
                          * instead of crowding the top of the form. J5-COMPACT-1
                          */
+                        // Deal opt-in: the deal's items, added with this product (inc/j5-deals.php). J5-DEAL-UI
+                        if ( function_exists( 'j5dl_render_product_optin' ) ) {
+                            j5dl_render_product_optin( $product );
+                        }
                         if ( function_exists( 'j5_render_ack_gate' ) ) {
                             j5_render_ack_gate( $product );
                         }
@@ -430,6 +438,10 @@ get_header();
                             j5_render_product_options( $product );
                         }
                         // See note above — must be inside the form to post.
+                        // Deal opt-in: the deal's items, added with this product (inc/j5-deals.php). J5-DEAL-UI
+                        if ( function_exists( 'j5dl_render_product_optin' ) ) {
+                            j5dl_render_product_optin( $product );
+                        }
                         if ( function_exists( 'j5_render_ack_gate' ) ) {
                             j5_render_ack_gate( $product );
                         }
