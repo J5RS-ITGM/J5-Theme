@@ -110,30 +110,36 @@ function j5_home_rewards_section() {
  * Deals & Bundles
  * ---------------------------------------------------------------------- */
 
-/** Cards: array( product, badge, line, button ). Deals first, then bundles, max 4. */
-function j5_home_deal_cards( $max = 4 ) {
+/**
+ * Cards: array( product, badge, line, button ). Every product on the buy side of every live deal
+ * (J5-DEALS-PAGE, Dec 10 2026: all of them, not one per deal), then published bundles. One card per
+ * product (first deal wins). $deal_id limits it to one deal; $bundles false leaves bundles out.
+ */
+function j5_home_deal_cards( $max = 0, $deal_id = null, $bundles = true ) {
 	$cards = array();
 	$seen  = array();
 	if ( function_exists( 'j5dl_live_deals' ) ) {
 		foreach ( j5dl_live_deals() as $d ) {
-			$t = j5dl_side_targets( $d['buy'] );
-			if ( ! $t ) continue;
-			$pid = (int) key( $t );
-			$p   = wc_get_product( $pid );
-			if ( ! $p || isset( $seen[ $pid ] ) || 'publish' !== get_post_status( $pid ) ) continue;
-			$seen[ $pid ] = 1;
-			$cards[]      = array( 'p' => $p, 'badge' => 'DEAL', 'line' => j5dl_text( $d ), 'btn' => 'Shop the Deal' );
-			if ( count( $cards ) >= $max ) return $cards;
+			if ( null !== $deal_id && (string) $d['id'] !== (string) $deal_id ) continue;
+			foreach ( array_keys( j5dl_side_targets( $d['buy'] ) ) as $pid ) {
+				$pid = (int) $pid;
+				$p   = wc_get_product( $pid );
+				if ( ! $p || isset( $seen[ $pid ] ) || 'publish' !== get_post_status( $pid ) ) continue;
+				$seen[ $pid ] = 1;
+				$cards[]      = array( 'p' => $p, 'badge' => 'DEAL', 'line' => j5dl_text( $d ), 'btn' => 'Shop the Deal' );
+				if ( $max && count( $cards ) >= $max ) return $cards;
+			}
 		}
 	}
-	if ( function_exists( 'j5dl_feed' ) ) {
+	if ( $bundles && null === $deal_id && function_exists( 'j5dl_feed' ) ) {
 		foreach ( (array) ( j5dl_feed()['bundles'] ?? array() ) as $b ) {
 			$pid = wc_get_product_id_by_sku( (string) ( $b['sku'] ?? '' ) );
 			$p   = $pid ? wc_get_product( $pid ) : null;
-			if ( ! $p || 'publish' !== get_post_status( $pid ) ) continue;
+			if ( ! $p || isset( $seen[ $pid ] ) || 'publish' !== get_post_status( $pid ) ) continue;
+			$seen[ $pid ] = 1;
 			$names   = array_map( function ( $c ) { return (string) $c['name']; }, (array) $b['components'] );
 			$cards[] = array( 'p' => $p, 'badge' => 'BUNDLE', 'line' => implode( ' + ', array_slice( $names, 0, 3 ) ), 'btn' => 'Build Your Bundle' );
-			if ( count( $cards ) >= $max ) return $cards;
+			if ( $max && count( $cards ) >= $max ) return $cards;
 		}
 	}
 	return $cards;
@@ -153,9 +159,11 @@ function j5_home_deal_card( $c ) {
 	echo $html; // built by j5_render_product_card + escaped parts above
 }
 
+/** Home section: up to 12 cards; "Shop All Deals" goes to the deals page with every product. */
 function j5_home_deals_section() {
-	$cards = j5_home_deal_cards( 4 );
-	if ( ! $cards ) return;
+	$all   = j5_home_deal_cards();
+	if ( ! $all ) return;
+	$cards = array_slice( $all, 0, (int) apply_filters( 'j5_home_deals_max', 12 ) );
 	?>
 	<!-- === J5-HOME-DEALS-START === -->
 	<section class="j5-block j5-home-deals" aria-labelledby="j5-home-deals-t">
@@ -164,6 +172,7 @@ function j5_home_deals_section() {
 				<div>
 					<h2 id="j5-home-deals-t" class="j5-block-title">Deals &amp; <span class="accent">Bundles.</span></h2>
 				</div>
+				<?php if ( function_exists( 'j5dl_deals_url' ) ) : ?><a href="<?php echo esc_url( j5dl_deals_url() ); ?>" class="j5-btn j5-btn-ghost">Shop All Deals <span class="arrow">&rarr;</span></a><?php endif; ?>
 			</div>
 			<div class="j5-prod-grid">
 				<?php foreach ( $cards as $c ) j5_home_deal_card( $c ); ?>
@@ -173,3 +182,69 @@ function j5_home_deals_section() {
 	<!-- === J5-HOME-DEALS-END === -->
 	<?php
 }
+
+/* -------------------------------------------------------------------------
+ * Deals page (J5-DEALS-PAGE, Dec 10 2026): /deals/ lists every product of every live deal, then
+ * bundles; /deals/?deal=<id> lists one deal's products (the popup's "Shop This Deal" goes there).
+ * Cards link to the product page (options are picked there; nothing is added from the card).
+ * Slug: "deals", or "shop-deals" when a page or category already uses /deals/. Template: template-j5-deals.php.
+ * ---------------------------------------------------------------------- */
+
+function j5dl_deals_slug() {
+	static $slug = null;
+	if ( null === $slug ) {
+		$slug = ( get_page_by_path( 'deals' ) || term_exists( 'deals', 'product_cat' ) ) ? 'shop-deals' : 'deals';
+		$slug = (string) apply_filters( 'j5dl_deals_slug', $slug );
+	}
+	return $slug;
+}
+
+function j5dl_deals_url( $deal_id = null ) {
+	$u = home_url( '/' . j5dl_deals_slug() . '/' );
+	return null === $deal_id ? $u : add_query_arg( 'deal', rawurlencode( (string) $deal_id ), $u );
+}
+
+add_action( 'init', function () {
+	add_rewrite_rule( '^' . preg_quote( j5dl_deals_slug(), '#' ) . '/?$', 'index.php?j5_deals=1', 'top' );
+	if ( get_option( 'j5dl_deals_rw' ) !== j5dl_deals_slug() . '-1' ) { // flush once per slug
+		flush_rewrite_rules( false );
+		update_option( 'j5dl_deals_rw', j5dl_deals_slug() . '-1', false );
+	}
+} );
+add_filter( 'query_vars', function ( $v ) { $v[] = 'j5_deals'; return $v; } );
+
+function j5dl_is_deals_page() {
+	return (bool) get_query_var( 'j5_deals' );
+}
+
+add_filter( 'template_include', function ( $t ) {
+	if ( ! j5dl_is_deals_page() ) return $t;
+	$f = get_stylesheet_directory() . '/template-j5-deals.php';
+	return file_exists( $f ) ? $f : $t;
+}, 99 );
+
+add_action( 'wp_enqueue_scripts', function () {
+	if ( ! j5dl_is_deals_page() ) return;
+	wp_enqueue_style( 'j5-home', get_stylesheet_directory_uri() . '/assets/css/j5-home.css', array(), (string) filemtime( get_stylesheet_directory() . '/assets/css/j5-home.css' ) );
+} );
+add_filter( 'body_class', function ( $c ) {
+	if ( j5dl_is_deals_page() ) { $c[] = 'j5-home-template'; $c[] = 'j5-deals-page'; $c = array_diff( $c, array( 'home', 'blog' ) ); }
+	return $c;
+} );
+
+/** Title, canonical and description (WP + Rank Math). */
+function j5dl_deals_title() {
+	$id = isset( $_GET['deal'] ) ? sanitize_text_field( wp_unslash( $_GET['deal'] ) ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	if ( null !== $id && function_exists( 'j5dl_live_deals' ) ) {
+		foreach ( j5dl_live_deals() as $d ) { if ( (string) $d['id'] === $id ) return wp_strip_all_tags( (string) $d['name'] ); }
+	}
+	return 'Deals & Bundles';
+}
+add_filter( 'pre_get_document_title', function ( $t ) { return j5dl_is_deals_page() ? j5dl_deals_title() . ' | ' . get_bloginfo( 'name' ) : $t; }, 99 );
+add_filter( 'rank_math/frontend/title', function ( $t ) { return j5dl_is_deals_page() ? j5dl_deals_title() . ' | ' . get_bloginfo( 'name' ) : $t; }, 99 );
+add_filter( 'rank_math/frontend/canonical', function ( $c ) { return j5dl_is_deals_page() ? j5dl_deals_url() : $c; }, 99 );
+add_filter( 'rank_math/frontend/description', function ( $d ) { return j5dl_is_deals_page() ? 'Current deals and bundles on body armor, carriers and gear at J5 Rescue Supply.' : $d; }, 99 );
+add_filter( 'rank_math/frontend/robots', function ( $r ) {
+	if ( j5dl_is_deals_page() && isset( $_GET['deal'] ) ) $r['index'] = 'noindex'; // one-deal views: only /deals/ is indexed
+	return $r;
+}, 99 );

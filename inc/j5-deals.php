@@ -710,11 +710,19 @@ function j5dl_render_popup( $d, $on_buy, $pid ) {
 	$offer = function_exists( 'WC' ) && WC()->cart ? j5dl_offer( $d, j5dl_cart_lines( WC()->cart ) ) : array();
 	if ( $offer ) {
 		$btn = '<a class="j5rw-btn" href="' . esc_url( wc_get_cart_url() . '#j5-kit-' . $id ) . '">' . esc_html( j5dl_take_label( $d ) ) . '</a>';
-	} elseif ( $on_buy ) {
-		$btn = '<button type="button" class="j5rw-btn" data-j5-deal-go>Shop This Deal</button>';
 	} else {
-		$t   = j5dl_side_targets( $d['buy'], $pid );
-		$btn = $t ? '<a class="j5rw-btn" href="' . esc_url( get_permalink( key( $t ) ) ) . '">Shop ' . esc_html( reset( $t ) ) . '</a>' : '';
+		// J5-DEALS-PAGE: "Shop This Deal" opens the list of every product the deal applies to (options are picked on each
+		// product page, nothing is added here). Only product in the deal and already on it: go to its options instead.
+		$t = j5dl_side_targets( $d['buy'] );
+		if ( $on_buy && 1 === count( $t ) && (int) key( $t ) === (int) $pid ) {
+			$btn = '<button type="button" class="j5rw-btn" data-j5-deal-go>Choose Your Options</button>';
+		} elseif ( 1 === count( $t ) ) {
+			$btn = '<a class="j5rw-btn" href="' . esc_url( get_permalink( key( $t ) ) ) . '">Shop This Deal</a>';
+		} elseif ( function_exists( 'j5dl_deals_url' ) ) {
+			$btn = '<a class="j5rw-btn" href="' . esc_url( j5dl_deals_url( (string) $d['id'] ) ) . '">Shop This Deal</a>';
+		} else {
+			$btn = '';
+		}
 	}
 	?>
 	<div class="j5-deal-pop" id="j5-deal-pop-<?php echo esc_attr( $id ); ?>" data-j5-deal-pop="<?php echo esc_attr( $id ); ?>" hidden>

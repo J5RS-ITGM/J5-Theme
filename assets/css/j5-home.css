@@ -2167,3 +2167,17 @@ body.j5-home-template .j5-hero-title .j5-hero-sub2 {
 .j5-prod-card .j5rw-card-pts__bonus, .j5rw-earn .j5rw-card-pts__bonus { display: inline-block; padding: 2px 7px; background: #C8A84E; color: #0B0B0B !important; font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 700; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1.4; }
 .j5-prod-badge.j5rw-bonus { background: #C8A84E; color: #0B0B0B; border: 1px solid #e0c068; }
 .j5-prod-badge.j5rw-bonus::before { content: "★ "; }
+
+/* J5-DEALS-PAGE (Dec 10 2026): deal line centered and bold on deal cards; deals page message block */
+.j5-home .j5-prod-card .j5-prod-meta:has(.j5-prod-dealline) { display: block; }
+.j5-home .j5-prod-dealline { display: block; width: 100%; text-align: center; font-weight: 700 !important; font-size: 13px; line-height: 1.4; color: var(--j5-gold) !important; }
+.j5-home .j5-deals-msg { max-width: 760px; margin: 0 auto 28px; text-align: center; }
+.j5-home .j5-deals-msg .j5-deal-callout__tag { display: inline-block; font-family: 'Barlow Condensed', 'Barlow', sans-serif; font-weight: 700; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #0B0B0B !important; background: #C8A84E; padding: 2px 8px; margin-bottom: 10px; }
+.j5-home .j5-deals-msg__text { margin: 0 0 6px; font-family: 'Bebas Neue', 'Arial Black', sans-serif; font-weight: 400; font-size: 30px; line-height: 1.1; letter-spacing: 0.5px; color: #F4F4F4 !important; }
+.j5-home .j5-deals-msg__how { margin: 0; font-size: 14px; color: #c4c4c4 !important; }
+.j5-home .j5-deals-msg__text a { color: #C8A84E !important; }
+.j5-deals .j5-deals-hero { padding-bottom: 0; }
+.j5-deals .j5-deals-group + .j5-deals-group { border-top: 1px solid rgba(245, 241, 232, 0.08); }
+@media (max-width: 640px) { .j5-home .j5-deals-msg__text { font-size: 24px; } }
+.j5-deals .j5-deals-hero + .j5-deals-group { padding-top: 32px; border-top: 0; }
+.j5-deals .j5-deals-hero .j5-block-head { margin-bottom: 0; }
