@@ -220,6 +220,9 @@ function j5_archive_mobile_menu() {
     @media (max-width: 900px) {
         .j5-amobile-trigger { display: inline-flex; }
     }
+    /* J5-SHOP-FAB-CLEAR (Dec 10 2026): never on top of Add to Cart. Lifted above the sticky cart bar while it shows; faded out while the page's own Add to Cart button is down in its corner. */
+    .j5-amobile-trigger { transition: bottom 0.3s, opacity 0.2s; }
+    .j5-amobile-trigger.is-clear { opacity: 0; pointer-events: none; }
     </style>
 
     <script>
@@ -229,6 +232,29 @@ function j5_archive_mobile_menu() {
         var overlay = document.querySelector('[data-j5-amobile-overlay]');
         var panel = document.querySelector('[data-j5-amobile-panel]');
         if (!trigger || !panel) return;
+
+        // J5-SHOP-FAB-CLEAR: keep the SHOP button off the Add to Cart buttons (product pages).
+        (function(){
+            var bar = document.getElementById('j5StickyCart');
+            var btn = document.querySelector('.j5-add-to-cart-row .j5-add-to-cart-btn, .j5-add-to-cart-btn');
+            if (!bar && !btn) return;
+            function place(){
+                var vh = window.innerHeight;
+                var barOn = bar && bar.classList.contains('visible') && getComputedStyle(bar).display !== 'none';
+                trigger.style.bottom = barOn ? (bar.offsetHeight + 12) + 'px' : '';
+                var clash = false;
+                if (!barOn && btn) {
+                    var r = btn.getBoundingClientRect(), t = trigger.getBoundingClientRect();
+                    clash = r.height > 0 && r.bottom > t.top - 8 && r.top < t.bottom + 8 && r.right > t.left - 8;
+                }
+                trigger.classList.toggle('is-clear', clash);
+            }
+            if (bar && 'MutationObserver' in window) new MutationObserver(place).observe(bar, { attributes: true, attributeFilter: ['class'] });
+            var tm = null;
+            window.addEventListener('scroll', function(){ clearTimeout(tm); tm = setTimeout(place, 50); }, { passive: true });
+            window.addEventListener('resize', place);
+            place();
+        })();
 
         function open() {
             document.body.classList.add('j5-amobile-open');
