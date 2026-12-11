@@ -203,6 +203,12 @@ function j5_render_variation_groups( $product, $attributes, $available_variation
 		$labels        = apply_filters( 'j5_variation_option_labels', $labels, $attribute_name, $product );
 		$option_prices = j5_variation_option_prices( $field_name, array_keys( $labels ), $available_variations );
 		$display       = j5_attribute_display_type( $attribute_name, array_keys( $labels ), $option_prices );
+		/* J5-SW (2026-12-10): the DP swatches feed decides the display when it has this
+		 * attribute (inc/j5-swatches-dp.php). No entry -> the theme's own display above. */
+		$sw_plan = function_exists( 'j5_sw_group' ) ? j5_sw_group( $product, $attribute_name, $labels ) : null;
+		if ( $sw_plan ) {
+			$display = 'dropdown' === $sw_plan['display'] ? 'dropdown' : 'j5-sw-' . $sw_plan['display'];
+		}
 
 		$group_classes = 'j5-variant-group variations';
 		if ( $index > 0 ) {
@@ -227,9 +233,9 @@ function j5_render_variation_groups( $product, $attributes, $available_variation
 		?>
 		<div class="<?php echo esc_attr( $group_classes ); ?>"
 		     data-attribute="<?php echo esc_attr( $field_name ); ?>"
-		     data-display="<?php echo esc_attr( $display ); ?>"<?php echo '' !== $group_default ? ' data-j5-default="' . esc_attr( $group_default ) . '"' : ''; ?>>
+		     data-display="<?php echo esc_attr( $display ); ?>"<?php echo '' !== $group_default ? ' data-j5-default="' . esc_attr( $group_default ) . '"' : ''; ?><?php echo ( $sw_plan && 'dropdown' !== $sw_plan['display'] ) ? ' data-j5-sw="1"' : ''; ?>>
 
-			<label class="j5-variant-label"><?php echo esc_html( wc_attribute_label( $attribute_name ) ); ?></label>
+			<label class="j5-variant-label"><?php echo esc_html( wc_attribute_label( $attribute_name ) ); ?><?php if ( $sw_plan && 'dropdown' !== $sw_plan['display'] ) : ?><span class="j5-sw-picked" aria-live="polite"></span><?php endif; ?></label>
 
 			<?php if ( 'dropdown' === $display ) : ?>
 				<select class="j5-variant-select"
@@ -251,7 +257,9 @@ function j5_render_variation_groups( $product, $attributes, $available_variation
 					<?php endforeach; ?>
 				</select>
 
-				<?php if ( 'image-swatches' === $display ) : ?>
+				<?php if ( $sw_plan && 'dropdown' !== $sw_plan['display'] ) : ?>
+					<?php j5_sw_render_options( $sw_plan, $labels, $current_value, $field_name ); ?>
+				<?php elseif ( 'image-swatches' === $display ) : ?>
 					<div class="j5-variant-swatches" data-attribute="<?php echo esc_attr( $field_name ); ?>">
 						<?php foreach ( $labels as $value => $label ) :
 							$is_selected = sanitize_title( $current_value ) === sanitize_title( $value );

@@ -206,6 +206,7 @@ require_once get_stylesheet_directory() . '/inc/j5-variation-display.php';
 
 // === J5-VAR-CONFIG-REQUIRES-START ===
 require_once get_stylesheet_directory() . '/inc/j5-variation-config.php';
+require_once get_stylesheet_directory() . '/inc/j5-swatches-dp.php'; // J5-SW: DP swatches feed, PUT/GET /j5/v1/swatches
 // === J5-VAR-CONFIG-REQUIRES-END ===
 
 // === J5-PORTAL-FLAG-REQUIRES-START ===

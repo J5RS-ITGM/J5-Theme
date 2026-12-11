@@ -346,10 +346,33 @@
                     }
                 }
 
+                /* J5-SW (2026-12-10, WC_SWATCHES_CONTRACT_1): on DP swatch groups an
+                 * option not offered for the current picks, or out of stock, stays
+                 * visible struck through and cannot be picked. A pick that becomes
+                 * one of those is cleared, like j5-opt-none above. */
+                var isSw = group.hasAttribute( 'data-j5-sw' );
+                if ( isSw ) {
+                    groupOptions( group ).forEach( function ( o ) {
+                        var blocked = o.classList.contains( 'j5-opt-none' ) || o.classList.contains( 'j5-opt-oos' );
+                        o.classList.toggle( 'j5-sw-blocked', blocked );
+                        o.setAttribute( 'aria-disabled', blocked ? 'true' : 'false' );
+                    } );
+                    if ( select.value ) {
+                        var swCur = group.querySelector( '[data-value="' + CSS.escape( select.value ) + '"]' );
+                        if ( swCur && swCur.classList.contains( 'j5-sw-blocked' ) ) { select.value = ''; }
+                    }
+                }
+
                 /* Sync visual active state from the select (pills/cards). */
                 groupOptions( group ).forEach( function ( o ) {
                     o.classList.toggle( 'active', !! select.value && o.getAttribute( 'data-value' ) === select.value );
                 } );
+
+                if ( isSw ) {
+                    var picked = group.querySelector( '.j5-sw-picked' );
+                    var on = select.value ? group.querySelector( '[data-value="' + CSS.escape( select.value ) + '"]' ) : null;
+                    if ( picked ) { picked.textContent = on ? ( on.getAttribute( 'data-j5-label' ) || on.textContent ) : ''; }
+                }
 
                 if ( select.value ) {
                     selEarlier[ attr ] = select.value;
@@ -500,6 +523,8 @@
             groupOptions( group ).forEach( function ( opt ) {
                 opt.addEventListener( 'click', function ( e ) {
                     e.preventDefault();
+                    /* J5-SW: struck-through swatch options cannot be picked. */
+                    if ( opt.classList.contains( 'j5-sw-blocked' ) && ! opt.classList.contains( 'active' ) ) { return; }
                     var value = opt.getAttribute( 'data-value' );
                     if ( opt.classList.contains( 'active' ) ) {
                         select.value = '';

@@ -1824,3 +1824,30 @@ body.j5-rich-cat .j5-shop-title {
     .j5-shop-hero-intro { margin-top: 12px; }
     .j5-shop-hero-intro .j5-cat-intro p, .j5-shop-desc { font-size: 14px; }
 }
+
+/* J5-SW (2026-12-10, WC_SWATCHES_CONTRACT_1): DP swatch groups. Options are
+   .j5-variant-pill so the existing cascade drives them; see inc/j5-swatches-dp.php. */
+.j5-sw { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.j5-sw .j5-variant-pill.j5-opt-none { display: inline-flex; }          /* struck through, not hidden */
+.j5-sw .j5-variant-pill.j5-opt-na { display: none; }
+.j5-sw .j5-sw-blocked { opacity: 0.4; cursor: not-allowed; }
+.j5-sw .j5-sw-text.j5-sw-blocked { text-decoration: line-through; }
+.j5-sw-picked { margin-left: 0.6em; color: var(--j5-ink); font-weight: 600; letter-spacing: 0.08em; text-transform: none; }
+.j5-sw-picked:empty { display: none; }
+.j5-variant-pill.j5-sw-opt { position: relative; padding: 3px; line-height: 0; letter-spacing: 0; background: transparent; }
+.j5-variant-pill.j5-sw-opt::before { content: none !important; display: none !important; }
+.j5-variant-pill.j5-sw-opt::after { content: none !important; display: none !important; }
+.j5-variant-pill.j5-sw-opt.j5-sw-blocked::after { content: "" !important; display: block !important; position: absolute; left: -3px; right: -3px; top: 50%; height: 2px; margin-top: -1px; background: var(--j5-red); transform: rotate(-45deg); opacity: 1; }
+.j5-variant-pill.j5-sw-opt.active { background: transparent; border-color: var(--j5-red); box-shadow: 0 0 0 1px var(--j5-red); }
+.j5-variant-pill.j5-sw-opt:focus-visible { outline: 2px solid var(--j5-gold); outline-offset: 2px; }
+.j5-sw-opt--color { border-radius: 50%; }
+.j5-sw-chip { display: block; width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+.j5-sw-opt--image { border-radius: 4px; }
+.j5-sw-img { position: relative; display: block; width: 56px; height: 56px; overflow: hidden; border-radius: 3px; background: var(--j5-bone); transition: transform 0.15s ease; }
+.j5-sw-img img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.j5-sw-opt--image:hover, .j5-sw-opt--image:focus-visible { z-index: 5; }
+.j5-sw-opt--image:hover .j5-sw-img, .j5-sw-opt--image:focus-visible .j5-sw-img { transform: scale(1.8); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5); }
+@media (hover: none) {
+	.j5-sw-opt--image.active .j5-sw-img { transform: scale(1.35); }   /* tap: the picked reticle shows larger */
+	.j5-sw--image { padding: 14px 0; }
+}
