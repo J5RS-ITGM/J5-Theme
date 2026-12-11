@@ -259,9 +259,19 @@ function j5rw_render_account() {
 
 		<div class="j5rw-card j5rw-card--ways">
 			<h3>Ways to Earn</h3>
+			<?php $bonus = function_exists( 'j5rw_bonus_ways' ) ? j5rw_bonus_ways() : array(); if ( $bonus ) : ?>
+				<div class="j5rw-bonus">
+					<span class="j5rw-stat__label">Bonus Points Right Now</span>
+					<ul class="j5rw-ways j5rw-ways--bonus">
+						<?php foreach ( $bonus as $bw ) : ?>
+							<li><span class="j5rw-ways__what"><?php echo wp_kses( $bw['what'], array( 'a' => array( 'href' => array() ) ) ); ?><?php if ( '' !== $bw['until'] ) : ?> <em class="j5rw-tag"><?php echo esc_html( $bw['until'] ); ?></em><?php endif; ?></span> <strong><?php echo esc_html( $bw['value'] ); ?></strong></li>
+						<?php endforeach; ?>
+					</ul>
+				</div>
+			<?php endif; ?>
 			<ul class="j5rw-ways">
-				<?php foreach ( j5rw_ways_to_earn( $uid ) as $w ) : ?>
-					<li><span class="j5rw-ways__what"><?php echo esc_html( $w[0] ); ?><?php if ( '' !== $w[2] ) : ?> <em class="j5rw-done"><?php echo wp_kses( $w[2], array( 'a' => array( 'href' => array() ) ) ); ?></em><?php endif; ?></span> <strong><?php echo esc_html( $w[1] ); ?></strong></li>
+				<?php foreach ( j5rw_ways_to_earn( $uid ) as $w ) : $st = $w[3] ?? ''; ?>
+					<li class="<?php echo $st ? 'is-' . esc_attr( $st ) : ''; ?>"><span class="j5rw-ways__what"><span class="j5rw-ways__txt"><?php echo esc_html( $w[0] ); ?></span><?php if ( '' !== $w[2] ) : ?> <em class="j5rw-tag<?php echo $st ? ' j5rw-tag--' . esc_attr( $st ) : ''; ?>"><?php echo wp_kses( $w[2], array( 'a' => array( 'href' => array() ) ) ); ?></em><?php endif; ?></span> <strong><?php echo esc_html( $w[1] ); ?></strong></li>
 				<?php endforeach; ?>
 			</ul>
 		</div>
@@ -338,22 +348,79 @@ add_filter( 'woocommerce_available_variation', function ( $data, $product, $vari
 	return $data;
 }, 40, 3 );
 
+/* J5-RW-CARD-TAGS (Dec 10 2026): points tag on product cards + bonus badge. */
+
+/** Bonus running today on a product (parent, the variation itself, or any of its variations): array( mult, add ). */
+function j5rw_product_bonus( $product ) {
+	static $memo = array();
+	if ( ! $product instanceof WC_Product || ! j5rw_enabled() ) return array( 1.0, 0.0 );
+	$id = $product->get_id();
+	if ( isset( $memo[ $id ] ) ) return $memo[ $id ];
+	$rules = j5rw_rules();
+	if ( empty( $rules['bonus'] ) ) return $memo[ $id ] = array( 1.0, 0.0 );
+	$date = wp_date( 'Y-m-d' );
+	$pid  = $product->get_parent_id() ?: $id;
+	$vids = $product->get_parent_id() ? array( $id ) : ( $product->is_type( 'variable' ) ? $product->get_children() : array( 0 ) );
+	$best = array( 1.0, 0.0 );
+	foreach ( $vids ?: array( 0 ) as $vid ) {
+		list( $m, $a ) = j5rw_bonus_for( $rules, $pid, (int) $vid, $date );
+		$best = array( max( $best[0], $m ), max( $best[1], $a ) );
+	}
+	return $memo[ $id ] = $best;
+}
+
+/** Short bonus label ("2x Points", "+100 Points") or ''. */
+function j5rw_bonus_label( $product ) {
+	list( $m, $a ) = j5rw_product_bonus( $product );
+	if ( $m > 1 ) return wc_format_localized_decimal( $m ) . 'x Points';
+	if ( $a > 0 ) return '+' . number_format_i18n( $a ) . ' Points';
+	return '';
+}
+
+/** Can this product earn points at all? */
+function j5rw_product_earns( $product ) {
+	if ( ! j5rw_enabled() || ! $product instanceof WC_Product ) return false;
+	if ( function_exists( 'j5bd_is_bundle' ) && j5bd_is_bundle( $product ) ) return false;
+	if ( j5rw_is_gift_card( $product ) ) return false;
+	return ! in_array( (int) $product->get_id(), array_map( 'intval', (array) ( j5rw_rules()['rules']['no_earn_wc_product_ids'] ?? array() ) ), true );
+}
+
+/** Points line for a product card ("★ Earn 345 Points", bonus in a gold pill). */
+function j5rw_card_points_html( $product ) {
+	if ( ! j5rw_product_earns( $product ) ) return '';
+	$var = $product->is_type( 'variable' );
+	$n   = j5rw_product_points( $product, $var ? $product->get_variation_price( 'min', true ) : null );
+	if ( $n <= 0 ) return '';
+	$bonus = j5rw_bonus_label( $product );
+	return '<div class="j5rw-card-pts' . ( $bonus ? ' is-bonus' : '' ) . '"><span class="j5rw-card-pts__ico" aria-hidden="true">★</span> Earn ' . esc_html( number_format_i18n( $n ) . ( $var ? '+' : '' ) ) . ' Points'
+		. ( $bonus ? ' <span class="j5rw-card-pts__bonus">' . esc_html( $bonus ) . '</span>' : '' ) . '</div>';
+}
+
+/** Shop grid image badge for bonus products. */
+add_filter( 'j5_product_card_badges', function ( $badges, $product ) {
+	if ( ! j5rw_product_earns( $product ) ) return $badges;
+	$l = j5rw_bonus_label( $product );
+	if ( '' !== $l ) array_unshift( $badges, array( 'class' => 'j5rw-bonus', 'label' => $l ) );
+	return $badges;
+}, 20, 2 );
+
 /** Under the price (woocommerce/single-product.php). */
 function j5rw_render_earn_line( $product ) {
 	if ( ! j5rw_enabled() || ! $product instanceof WC_Product || ( function_exists( 'j5bd_is_bundle' ) && j5bd_is_bundle( $product ) ) ) return;
 	if ( in_array( (int) $product->get_id(), j5rw_rules()['rules']['no_earn_wc_product_ids'], true ) ) return;
 	if ( $product->is_type( 'variable' ) ) {
 		$n    = j5rw_product_points( $product, $product->get_variation_price( 'min', true ) );
-		$text = 'Earn ' . number_format_i18n( $n ) . '+ points';
+		$text = 'Earn ' . number_format_i18n( $n ) . '+ Points';
 	} else {
 		$n    = j5rw_product_points( $product );
-		$text = 'Earn ' . number_format_i18n( $n ) . ' points';
+		$text = 'Earn ' . number_format_i18n( $n ) . ' Points';
 	}
 	if ( $n <= 0 ) return;
 	$who = is_user_logged_in() ? '' : ' <a href="' . esc_url( wc_get_page_permalink( 'myaccount' ) ) . '">with an account</a>';
-	echo '<p class="j5rw-earn" data-j5rw-earn><span class="j5rw-earn__ico" aria-hidden="true">★</span> <span class="j5rw-earn__text">' . esc_html( $text ) . '</span>' . $who . '</p>';
+	$bonus = j5rw_bonus_label( $product );
+	echo '<p class="j5rw-earn" data-j5rw-earn><span class="j5rw-earn__ico" aria-hidden="true">★</span> <span class="j5rw-earn__text">' . esc_html( $text ) . '</span>' . ( $bonus ? ' <span class="j5rw-card-pts__bonus">' . esc_html( $bonus ) . '</span>' : '' ) . $who . '</p>';
 	// Variation picked: exact points.
-	wc_enqueue_js( "jQuery('.variations_form').on('found_variation',function(e,v){if(v&&typeof v.j5rw_points!=='undefined'){jQuery('[data-j5rw-earn] .j5rw-earn__text').text('Earn '+Number(v.j5rw_points).toLocaleString()+' points');}}).on('reset_data',function(){jQuery('[data-j5rw-earn] .j5rw-earn__text').text(" . wp_json_encode( $text ) . ");});" );
+	wc_enqueue_js( "jQuery('.variations_form').on('found_variation',function(e,v){if(v&&typeof v.j5rw_points!=='undefined'){jQuery('[data-j5rw-earn] .j5rw-earn__text').text('Earn '+Number(v.j5rw_points).toLocaleString()+' Points');}}).on('reset_data',function(){jQuery('[data-j5rw-earn] .j5rw-earn__text').text(" . wp_json_encode( $text ) . ");});" );
 	// Arrived from "Choose Options" on a reward: carry j5_reward into the cart form.
 	if ( ! empty( $_GET['j5_reward'] ) && is_user_logged_in() ) {
 		$r = j5rw_reward_rule( sanitize_text_field( wp_unslash( $_GET['j5_reward'] ) ) );

@@ -351,28 +351,135 @@ add_action( 'j5rw_daily', 'j5rw_anniversary_run', 6 );
  * ---------------------------------------------------------------------- */
 
 /** Rows for the account page: array( label, points text, status ) per action that is on. */
+/**
+ * Reward Center "Ways to Earn" rows: array( label, value, note_html, state ).
+ * state: '' open, 'done' already earned, 'na' this customer can't earn it (shown crossed out).
+ * J5-RW-WAYS v2 (Dec 10 2026): anyone with an account has "Create an account" crossed out (Eric gives
+ * existing members their account points himself); first order / milestones they are past and birthday
+ * below the tier are crossed out; referral crossed out when its limit is used up.
+ */
 function j5rw_ways_to_earn( $user_id ) {
 	$out   = array();
 	$tier  = j5rw_user_tier( $user_id );
 	$rules = j5rw_rules();
-	$out[] = array( 'Every order', wc_format_localized_decimal( (float) $rules['earn']['points_per_dollar'] ) . ' per $1' . ( $tier && (float) ( $tier['earn_mult'] ?? 1 ) > 1 ? ' (x' . wc_format_localized_decimal( (float) $tier['earn_mult'] ) . ' as ' . $tier['name'] . ')' : '' ), '' );
-	$done = function ( $ref ) use ( $user_id ) { return j5rw_has_ref( $user_id, $ref ) ? 'Earned' : ''; };
+	$out[] = array( 'Every order', wc_format_localized_decimal( (float) $rules['earn']['points_per_dollar'] ) . ' per $1' . ( $tier && (float) ( $tier['earn_mult'] ?? 1 ) > 1 ? ' (x' . wc_format_localized_decimal( (float) $tier['earn_mult'] ) . ' as ' . $tier['name'] . ')' : '' ), '', '' );
+	$has   = function ( $ref ) use ( $user_id ) { return $user_id && j5rw_has_ref( $user_id, $ref ); };
+	$counts = array(); // orders at the award status (true = refunded ones too, as the first order rule counts them)
+	$cnt    = function ( $with_refunded ) use ( $user_id, &$counts ) {
+		$k = (int) $with_refunded;
+		if ( ! isset( $counts[ $k ] ) ) $counts[ $k ] = $user_id ? count( j5rw_customer_award_orders( $user_id, $with_refunded ) ) : 0;
+		return $counts[ $k ];
+	};
 	foreach ( j5rw_actions() as $a ) {
 		$p = number_format_i18n( $a['points'] ) . ' points';
 		switch ( $a['type'] ) {
-			case 'account':         $out[] = array( 'Create an account', $p, $done( 'action:account' ) ); break;
-			case 'first_order':     $out[] = array( 'Your first order', $p, $done( 'action:first_order' ) ); break;
-			case 'review':          $out[] = array( 'Review something you bought', $p . ' each', '' ); break;
-			case 'review_photo':    $out[] = array( 'Add a photo to your review', '+' . $p, '' ); break;
-			case 'referral':        $out[] = array( 'Refer a friend', $p . ' each', '' ); break;
-			case 'newsletter':      $out[] = array( 'Join the email list', $p, $done( 'action:newsletter' ) ?: '<a href="' . esc_url( wc_get_account_endpoint_url( 'edit-account' ) ) . '">Join</a>' ); break;
-			case 'order_milestone': $out[] = array( 'Your ' . j5rw_ordinal( (int) $a['order_number'] ) . ' order', $p, $done( 'action:order_milestone:' . (int) $a['order_number'] ) ); break;
-			case 'anniversary':     $out[] = array( 'Account anniversary', $p . ' a year', '' ); break;
+			case 'account':
+				$out[] = array( 'Create an account', $p, $user_id ? 'Done' : '', $user_id ? 'done' : '' );
+				break;
+			case 'first_order':
+				if ( $has( 'action:first_order' ) ) $out[] = array( 'Your first order', $p, 'Earned', 'done' );
+				elseif ( $cnt( true ) > 0 )             $out[] = array( 'Your first order', $p, 'Already ordered', 'na' );
+				else                                $out[] = array( 'Your first order', $p, '', '' );
+				break;
+			case 'review':       $out[] = array( 'Review something you bought', $p . ' each', '', '' ); break;
+			case 'review_photo': $out[] = array( 'Add a photo to your review', '+' . $p, '', '' ); break;
+			case 'referral':
+				$limit = (int) ( $a['limit'] ?? 0 );
+				$used  = 0;
+				if ( $limit > 0 && $user_id ) {
+					global $wpdb;
+					$used = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . j5rw_table() . " WHERE user_id=%d AND ref LIKE 'action:referral:%%'", $user_id ) );
+				}
+				$full  = $limit > 0 && $used >= $limit;
+				$out[] = array( 'Refer a friend', $p . ' each', $full ? 'Limit reached' : ( $limit > 0 ? 'Up to ' . $limit : '' ), $full ? 'na' : '' );
+				break;
+			case 'newsletter':
+				$out[] = $has( 'action:newsletter' )
+					? array( 'Join the email list', $p, 'Earned', 'done' )
+					: array( 'Join the email list', $p, '<a href="' . esc_url( wc_get_account_endpoint_url( 'edit-account' ) ) . '">Join</a>', '' );
+				break;
+			case 'order_milestone':
+				$n     = (int) $a['order_number'];
+				$label = 'Your ' . j5rw_ordinal( $n ) . ' order';
+				if ( $has( 'action:order_milestone:' . $n ) ) $out[] = array( $label, $p, 'Earned', 'done' );
+				elseif ( $cnt( false ) >= $n )                    $out[] = array( $label, $p, 'Already past it', 'na' );
+				else                                          $out[] = array( $label, $p, '', '' );
+				break;
+			case 'anniversary':  $out[] = array( 'Account anniversary', $p . ' a year', '', '' ); break;
 			case 'birthday':
-				$min   = ! empty( $a['min_tier_key'] ) ? j5rw_level( $a['min_tier_key'] ) : null;
-				$out[] = array( 'Your birthday' . ( $min ? ' (' . $min['name'] . ' and up)' : '' ), $p, (string) get_user_meta( $user_id, '_j5rw_bday_year', true ) === wp_date( 'Y' ) ? 'Earned this year' : '' );
+				$min = ! empty( $a['min_tier_key'] ) ? j5rw_level( $a['min_tier_key'] ) : null;
+				$lbl = 'Your birthday' . ( $min ? ' (' . $min['name'] . ' and up)' : '' );
+				if ( (string) get_user_meta( $user_id, '_j5rw_bday_year', true ) === wp_date( 'Y' ) ) $out[] = array( $lbl, $p, 'Earned this year', 'done' );
+				elseif ( $min && ! j5rw_user_reaches_tier( $user_id, $min['key'] ) )                 $out[] = array( $lbl, $p, 'Needs ' . $min['name'], 'na' );
+				else                                                                                    $out[] = array( $lbl, $p, '', '' );
 				break;
 		}
 	}
 	return $out;
+}
+
+/**
+ * Bonus point rules running today (rules.bonus), described by the categories of their products.
+ * Returns array( array( 'what' => html, 'value' => text, 'until' => text ) ).
+ */
+function j5rw_bonus_ways() {
+	$rules = j5rw_rules();
+	$today = wp_date( 'Y-m-d' );
+	$out   = array();
+	foreach ( (array) ( $rules['bonus'] ?? array() ) as $b ) {
+		if ( ! empty( $b['starts_on'] ) && $today < $b['starts_on'] ) continue;
+		if ( ! empty( $b['ends_on'] ) && $today > $b['ends_on'] ) continue;
+		$ids = array_values( array_filter( array_map( 'intval', (array) ( $b['wc_product_ids'] ?? array() ) ) ) );
+		if ( ! $ids || (float) ( $b['value'] ?? 0 ) <= 0 ) continue;
+		if ( 'multiplier' === $b['mode'] ) {
+			if ( (float) $b['value'] <= 1 ) continue;
+			$value = wc_format_localized_decimal( (float) $b['value'] ) . 'x points';
+		} else {
+			$value = '+' . number_format_i18n( (float) $b['value'] ) . ' points each';
+		}
+		$name = trim( (string) ( $b['name'] ?? ( $b['label'] ?? '' ) ) );
+		$what = j5rw_bonus_cats_html( $ids );
+		if ( '' === $what ) $what = '' !== $name ? esc_html( $name ) : 'Selected products';
+		$out[] = array(
+			'what'  => $what,
+			'value' => $value,
+			'until' => ! empty( $b['ends_on'] ) ? 'Through ' . wp_date( 'M j', strtotime( $b['ends_on'] . ' 12:00:00' ) ) : '',
+		);
+	}
+	return $out;
+}
+
+/** Category links for a set of product ids (variations count as their parent). Most products first, 3 shown. */
+function j5rw_bonus_cats_html( $ids ) {
+	sort( $ids );
+	$key  = 'j5rw_bcats_' . md5( implode( ',', $ids ) );
+	$tids = get_transient( $key );
+	if ( ! is_array( $tids ) ) {
+		$count = array();
+		foreach ( $ids as $id ) {
+			$pid = (int) wp_get_post_parent_id( $id ) ?: $id;
+			if ( 'product' !== get_post_type( $pid ) ) continue;
+			$tid = (int) get_post_meta( $pid, 'rank_math_primary_product_cat', true );
+			if ( ! $tid ) {
+				$terms = get_the_terms( $pid, 'product_cat' );
+				if ( ! $terms || is_wp_error( $terms ) ) continue;
+				usort( $terms, function ( $x, $y ) { return count( get_ancestors( $y->term_id, 'product_cat' ) ) <=> count( get_ancestors( $x->term_id, 'product_cat' ) ); } ); // deepest first
+				$tid = (int) $terms[0]->term_id;
+			}
+			$count[ $tid ] = ( $count[ $tid ] ?? 0 ) + 1;
+		}
+		arsort( $count );
+		$tids = array_keys( $count );
+		set_transient( $key, $tids, 6 * HOUR_IN_SECONDS );
+	}
+	$links = array();
+	foreach ( array_slice( $tids, 0, 3 ) as $tid ) {
+		$t = get_term( (int) $tid, 'product_cat' );
+		if ( ! $t || is_wp_error( $t ) ) continue;
+		$u = get_term_link( $t );
+		$links[] = is_wp_error( $u ) ? esc_html( $t->name ) : '<a href="' . esc_url( $u ) . '">' . esc_html( wp_specialchars_decode( $t->name ) ) . '</a>';
+	}
+	if ( ! $links ) return '';
+	$more = count( $tids ) - count( $links );
+	return implode( ', ', $links ) . ( $more > 0 ? ' and ' . $more . ' more' : '' );
 }

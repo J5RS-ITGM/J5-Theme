@@ -521,6 +521,7 @@ function j5_render_shop_product_card( $product, $compact = false ) {
                     <?php echo esc_html( $product->is_type( 'simple' ) && $product->is_purchasable() ? 'Add' : 'Options' ); ?>
                 </a>
             </div>
+            <?php if ( function_exists( 'j5rw_card_points_html' ) ) echo j5rw_card_points_html( $product ); // J5-RW-CARD-TAGS ?>
             <?php if ( $sku ) : ?><div class="j5-prod-sku">SKU: <?php echo esc_html( strtoupper( $sku ) ); ?></div><?php endif; ?>
         </div>
     </article>

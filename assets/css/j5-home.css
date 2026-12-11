@@ -2160,3 +2160,10 @@ body.j5-home-template .j5-hero-title .j5-hero-sub2 {
 	.j5-home-rewards__tiers { grid-template-columns: 1fr; }
 	.j5-home .j5-home-rewards__mult { font-size: 34px; }
 }
+
+/* J5-RW-CARD-TAGS: points tag on product cards, bonus badge (Dec 10 2026) */
+.j5-prod-card .j5rw-card-pts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 8px; font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 600; font-size: 13px; letter-spacing: 0.04em; color: #C8A84E !important; }
+.j5-prod-card .j5rw-card-pts__ico { color: #C8A84E !important; font-size: 12px; }
+.j5-prod-card .j5rw-card-pts__bonus, .j5rw-earn .j5rw-card-pts__bonus { display: inline-block; padding: 2px 7px; background: #C8A84E; color: #0B0B0B !important; font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 700; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1.4; }
+.j5-prod-badge.j5rw-bonus { background: #C8A84E; color: #0B0B0B; border: 1px solid #e0c068; }
+.j5-prod-badge.j5rw-bonus::before { content: "★ "; }

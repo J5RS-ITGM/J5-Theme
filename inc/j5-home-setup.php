@@ -152,6 +152,7 @@ function j5_render_product_card( $product, $context = '' ) {
                     <?php echo esc_html( $add_text ); ?>
                 </a>
             </div>
+            <?php if ( function_exists( 'j5rw_card_points_html' ) ) echo j5rw_card_points_html( $product ); // J5-RW-CARD-TAGS ?>
         </div>
     </article>
     <?php

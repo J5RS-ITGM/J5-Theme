@@ -202,3 +202,26 @@ html.j5-pop-open { overflow: hidden; }
 .j5rw-row__ctl--bday select[name="j5rw_bday_m"] { grid-column: 1 / -1; }
 .j5rw-row__ctl--bday select[name="j5rw_bday_d"] { width: 100%; }
 @media (max-width: 640px) { .j5rw-row__ctl--bday { grid-template-columns: 1fr 1fr; } .j5rw-row__ctl--bday .j5rw-btn { flex: none; } }
+/* Ways to Earn v2: bonus categories + crossed out rows (J5-RW-WAYS) */
+.j5rw-bonus { margin: 0 0 14px; padding: 12px 14px 4px; background: #15120a; border: 1px solid #3a3222; border-left: 3px solid #C8A84E; }
+.j5rw-card--ways .j5rw-ways--bonus { grid-template-columns: 1fr; }
+.j5rw-card--ways .j5rw-ways--bonus li:last-child { border-bottom: 0; }
+.j5rw-ways--bonus a { color: #F4F4F4; text-decoration: underline; text-decoration-color: #C8A84E; text-underline-offset: 3px; }
+.j5rw-tag { font-style: normal; font-size: 12px; margin-left: 6px; color: #C8A84E; white-space: nowrap; }
+.j5rw-tag a { color: #C8A84E; }
+.j5rw-tag--done { color: #4a8f5f; }
+.j5rw-tag--na { color: #909090; }
+.j5rw-card--ways .j5rw-ways li.is-done .j5rw-ways__txt, .j5rw-card--ways .j5rw-ways li.is-done strong,
+.j5rw-card--ways .j5rw-ways li.is-na .j5rw-ways__txt, .j5rw-card--ways .j5rw-ways li.is-na strong { text-decoration: line-through; text-decoration-thickness: 1px; color: #6a6a6a; }
+
+/* J5-RW-CARD-TAGS: points tag on product cards, bonus badge (Dec 10 2026) */
+.j5-prod-card .j5rw-card-pts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 8px; font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 600; font-size: 13px; letter-spacing: 0.04em; color: #C8A84E !important; }
+.j5-prod-card .j5rw-card-pts__ico { color: #C8A84E !important; font-size: 12px; }
+.j5-prod-card .j5rw-card-pts__bonus, .j5rw-earn .j5rw-card-pts__bonus { display: inline-block; padding: 2px 7px; background: #C8A84E; color: #0B0B0B !important; font-family: "Barlow Condensed", "Barlow", sans-serif; font-weight: 700; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; line-height: 1.4; }
+.j5-prod-badge.j5rw-bonus { background: #C8A84E; color: #0B0B0B; border: 1px solid #e0c068; }
+.j5-prod-badge.j5rw-bonus::before { content: "★ "; }
+/* Product page points tag (J5-RW-CARD-TAGS) */
+.j5rw-earn[data-j5rw-earn] { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 8px 0 16px; padding: 8px 14px; border: 1px solid #8a6f2e; background: #15120a; font-family: 'Barlow Condensed', 'Barlow', sans-serif; font-weight: 600; font-size: 16px; letter-spacing: 0.04em; color: #C8A84E; }
+.j5rw-earn[data-j5rw-earn] .j5rw-earn__ico { font-size: 14px; }
+.j5rw-earn[data-j5rw-earn] > a { font-family: 'Barlow', sans-serif; font-weight: 400; font-size: 13px; letter-spacing: 0; color: #c4c4c4; }
+.j5rw-earn .j5rw-card-pts__bonus { font-size: 12px; padding: 3px 8px; }
