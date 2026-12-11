@@ -129,7 +129,7 @@ get_header();
                             <span class="j5-gallery-badge">−<?php echo esc_html( $pct ); ?>% OFF</span>
                         <?php endif; ?>
                         <?php // J5-RW-CARD-TAGS: bonus points badge on the main image (top right).
-                        if ( function_exists( 'j5rw_product_earns' ) && j5rw_product_earns( $product ) && ( $j5rw_bl = j5rw_bonus_label( $product ) ) ) : ?>
+                        if ( function_exists( 'j5rw_bonus_image_badge_on' ) && j5rw_bonus_image_badge_on() && j5rw_product_earns( $product ) && ( $j5rw_bl = j5rw_bonus_label( $product ) ) ) : ?>
                             <span class="j5-gallery-badge j5-gallery-badge--bonus">★ <?php echo esc_html( $j5rw_bl ); ?></span>
                         <?php endif; ?>
                     </div>

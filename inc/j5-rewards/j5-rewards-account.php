@@ -396,9 +396,14 @@ function j5rw_card_points_html( $product ) {
 		. ( $bonus ? ' <span class="j5rw-card-pts__bonus">' . esc_html( $bonus ) . '</span>' : '' ) . '</div>';
 }
 
-/** Shop grid image badge for bonus products. */
+/** Bonus badge on product images (shop cards, product page gallery). Off: images already carry up to 3 badges (Eric, Dec 10 2026). The bonus shows in the points line instead. */
+function j5rw_bonus_image_badge_on() {
+	return (bool) apply_filters( 'j5rw_bonus_image_badge', false );
+}
+
+/** Shop grid image badge for bonus products (off by default, see above). */
 add_filter( 'j5_product_card_badges', function ( $badges, $product ) {
-	if ( ! j5rw_product_earns( $product ) ) return $badges;
+	if ( ! j5rw_bonus_image_badge_on() || ! j5rw_product_earns( $product ) ) return $badges;
 	$l = j5rw_bonus_label( $product );
 	if ( '' !== $l ) array_unshift( $badges, array( 'class' => 'j5rw-bonus', 'label' => $l ) );
 	return $badges;
