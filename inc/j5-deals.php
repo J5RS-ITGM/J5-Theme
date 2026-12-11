@@ -672,27 +672,80 @@ function j5dl_take_label( $d ) {
  */
 function j5dl_render_product_deals( $product ) {
 	if ( ! $product instanceof WC_Product ) return;
-	$pid = $product->get_id();
+	$pid   = $product->get_id();
+	$slide = null;
 	foreach ( j5dl_live_deals() as $d ) {
 		$on_buy = j5dl_side_has_product( $d['buy'], $pid );
 		$on_get = j5dl_side_has_product( $d['get'], $pid );
 		if ( ! $on_buy && ! $on_get ) continue;
-		$text = j5dl_text( $d );
-		if ( ! empty( $d['display']['popup'] ) ) { j5dl_render_popup( $d, $on_buy, $pid ); continue; }
-		if ( $on_buy ) continue; // J5-DEAL-UI: buy side shows the deal tag under the price and the opt-in in the add to cart form
-		echo '<div class="j5-deal-callout"><span class="j5-deal-callout__tag">Deal</span><p class="j5-deal-callout__text">' . esc_html( $text ) . '</p>';
-		if ( $on_buy ) {
-			$targets = j5dl_side_targets( $d['get'], $pid );
-			if ( 1 === count( $targets ) ) {
-				echo '<a class="j5-deal-callout__btn" href="' . esc_url( get_permalink( key( $targets ) ) ) . '">Shop ' . esc_html( reset( $targets ) ) . ' →</a>';
-			} elseif ( $targets ) {
-				echo '<details class="j5-deal-callout__list"><summary class="j5-deal-callout__btn">See the Deal Items</summary><ul>';
-				foreach ( $targets as $gid => $name ) echo '<li><a href="' . esc_url( get_permalink( $gid ) ) . '">' . esc_html( $name ) . '</a></li>';
-				echo '</ul></details>';
-			}
+		// J5-DEAL-SLIDEIN (Dec 10 2026): no full-screen popup on product pages (it covers the product and Google
+		// counts it against the page). display.popup now means a small corner card that never blocks anything.
+		if ( ! empty( $d['display']['popup'] ) ) {
+			if ( apply_filters( 'j5dl_product_popup', false, $d ) ) { j5dl_render_popup( $d, $on_buy, $pid ); continue; }
+			if ( null === $slide ) $slide = array( $d, $on_buy );
 		}
+		if ( $on_buy ) continue; // buy side: deal tag under the price + the deal box in the add to cart form
+		// Reward product page: the deal and where to find what qualifies.
+		$t = j5dl_side_targets( $d['buy'] );
+		echo '<div class="j5-deal-callout"><span class="j5-deal-callout__tag">Deal</span><p class="j5-deal-callout__text">' . esc_html( j5dl_text( $d ) ) . '</p>';
+		if ( $t ) echo '<a class="j5-deal-callout__btn" href="' . esc_url( j5dl_qualifying_url( $d ) ) . '">' . ( 1 === count( $t ) ? 'Shop ' . esc_html( reset( $t ) ) : 'See Qualifying Products' ) . ' →</a>';
 		echo '</div>';
 	}
+	if ( $slide ) j5dl_render_slidein( $slide[0], $slide[1] );
+}
+
+/** Where "what qualifies" lives: the one product, or the deals page for this deal. */
+function j5dl_qualifying_url( $d ) {
+	$t = j5dl_side_targets( $d['buy'] );
+	if ( 1 === count( $t ) ) return get_permalink( key( $t ) );
+	return function_exists( 'j5dl_deals_url' ) ? j5dl_deals_url( (string) $d['id'] ) : ( $t ? get_permalink( key( $t ) ) : home_url( '/' ) );
+}
+
+/**
+ * Corner card (bottom right; bottom on phones). Shows once per visitor per deal per day, 2.5 s after load,
+ * never covers the product, closes with X. Qualifying product: "See the Deal" scrolls to the deal box in
+ * the add to cart form and highlights it. Reward product: "See Qualifying Products".
+ */
+function j5dl_render_slidein( $d, $on_buy ) {
+	$id   = sanitize_title( (string) $d['id'] );
+	$href = $on_buy ? '#j5-deal-optin-' . $id : j5dl_qualifying_url( $d );
+	?>
+	<aside class="j5-deal-slide" data-j5-deal-slide="<?php echo esc_attr( $id ); ?>" role="complementary" aria-label="Deal" hidden>
+		<button type="button" class="j5-deal-slide__x" data-j5-slide-close aria-label="Close">×</button>
+		<span class="j5-deal-callout__tag">Deal</span>
+		<p class="j5-deal-slide__text"><?php echo esc_html( j5dl_text( $d ) ); ?></p>
+		<a class="j5-deal-slide__btn" href="<?php echo esc_url( $href ); ?>"<?php echo $on_buy ? ' data-j5-slide-go' : ''; ?>><?php echo $on_buy ? 'See the Deal' : 'See Qualifying Products'; ?> →</a>
+	</aside>
+	<script>
+	(function(){
+		var el=document.querySelector('[data-j5-deal-slide="<?php echo esc_js( $id ); ?>"]');if(!el)return;
+		var key='j5slide_<?php echo esc_js( $id ); ?>_'+new Date().toISOString().slice(0,10);
+		try{if(localStorage.getItem(key)==='1')return;}catch(e){}
+		function mark(){try{localStorage.setItem(key,'1');}catch(e){}}
+		// Never on top of the deal or the buy area: shown only while the add to cart form, the deal box and the deal tag are all off screen.
+		var ready=false,done=false,seen=new Set();
+		function show(){el.hidden=false;requestAnimationFrame(function(){el.classList.add('is-in');});}
+		function soft(){el.classList.remove('is-in');setTimeout(function(){if(!el.classList.contains('is-in'))el.hidden=true;},250);}
+		function sync(){if(done||!ready)return;if(seen.size){soft();}else{show();}}
+		function hide(){done=true;soft();mark();}
+		var targets=document.querySelectorAll('form.cart, .j5-kit--optin, .j5-deal-tag, .j5-deal-callout');
+		if('IntersectionObserver' in window&&targets.length){
+			var io=new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting)seen.add(x.target);else seen.delete(x.target);});sync();});
+			targets.forEach(function(t){io.observe(t);});
+		}
+		setTimeout(function(){ready=true;sync();},2500);
+		el.addEventListener('click',function(e){
+			if(e.target.closest('[data-j5-slide-close]')){hide();return;}
+			var go=e.target.closest('[data-j5-slide-go]');
+			if(go){var box=document.querySelector(go.getAttribute('href'));
+				if(box&&!box.hidden){e.preventDefault();box.scrollIntoView({behavior:'smooth',block:'center'});box.classList.add('is-flash');setTimeout(function(){box.classList.remove('is-flash');},1800);}
+				else{e.preventDefault();var f=document.querySelector('form.cart');if(f)f.scrollIntoView({behavior:'smooth',block:'center'});}
+				hide();}
+		});
+		document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!el.hidden)hide();});
+	})();
+	</script>
+	<?php
 }
 
 /** The popup: wording, the reward items, one button for the next step. */
