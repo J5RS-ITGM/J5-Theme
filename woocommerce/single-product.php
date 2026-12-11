@@ -204,6 +204,12 @@ get_header();
                 ?>
                 <div class="j5-product-price<?php echo $j5_not_buyable ? ' j5-price-unavailable' : ''; ?>"><?php echo wp_kses_post( $price_html ); ?></div>
                 <?php
+                // Rewards: "Earn N points" under the price. See inc/j5-rewards/j5-rewards-account.php.
+                if ( ! $j5_not_buyable && function_exists( 'j5rw_render_earn_line' ) ) {
+                    j5rw_render_earn_line( $product );
+                }
+                ?>
+                <?php
                 // Retired (closeout / discontinued): "No longer carried" panel instead of price, stock and cart (hidden via body.j5-retired). See inc/j5-closeout.php.
                 $j5_retired = function_exists( 'j5_is_retired' ) && j5_is_retired( $j5_fulfillment );
                 if ( $j5_retired ) {
@@ -341,6 +347,10 @@ get_header();
                 <?php elseif ( function_exists( 'j5_quote_mode' ) && 'only' === j5_quote_mode( $product ) ) :
                     // Quote-only: no cart. The quote button renders just below.
                     ?>
+                <?php elseif ( function_exists( 'j5bd_is_bundle' ) && j5bd_is_bundle( $product ) ) :
+                    // DP bundle page: component picker instead of the cart form. See inc/j5-bundles.php.
+                    j5bd_render_form( $product );
+                    ?>
                 <?php elseif ( $product->is_type( 'variable' ) ) :
                     $attributes = $product->get_variation_attributes();
                     $available_variations = $product->get_available_variations();
@@ -435,6 +445,10 @@ get_header();
                 // Request a Quote button (DP _j5_quote_mode or request-quote / quote-only tags). See inc/j5-quote-mode.php.
                 if ( ! $j5_cart_blocked && function_exists( 'j5_render_quote_button' ) ) {
                     j5_render_quote_button( $product );
+                }
+                // DP deals on this product (buy or get side). See inc/j5-deals.php.
+                if ( ! $j5_cart_blocked && function_exists( 'j5dl_render_product_deals' ) ) {
+                    j5dl_render_product_deals( $product );
                 }
                 ?>
 

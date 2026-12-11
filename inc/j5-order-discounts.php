@@ -82,6 +82,7 @@ add_filter( 'woocommerce_get_order_item_totals', function ( $rows, $order, $tax_
 		}
 		$pct   = j5od_order_pct( $order, $c->get_code() );
 		$label = j5od_label( $c->get_code() ) . ( $pct ? ' (' . $pct . ')' : '' );
+		$label = (string) apply_filters( 'j5od_coupon_label', $label, $c ); // deals, bundles, rewards name their own rows
 		$named[ 'discount_' . sanitize_key( $c->get_code() ) ] = array(
 			'label' => esc_html( $label ) . ':',
 			'value' => '-' . wc_price( $amt, array( 'currency' => $order->get_currency() ) ),

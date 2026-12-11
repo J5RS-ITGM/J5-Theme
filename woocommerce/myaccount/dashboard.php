@@ -45,6 +45,7 @@ $first_name   = ! empty( $current_user->first_name ) ? $current_user->first_name
 </p>
 
 <div class="j5-dashboard-tiles">
+        <?php if ( function_exists( 'j5rw_dashboard_tile' ) ) { j5rw_dashboard_tile(); } // Reward Center tile (inc/j5-rewards) ?>
         <a href="<?php echo esc_url( wc_get_endpoint_url( 'orders' ) ); ?>" class="j5-dashboard-tile">
                 <div class="tile-eyebrow">Track Your Gear</div>
                 <h3 class="tile-title">Recent Orders</h3>

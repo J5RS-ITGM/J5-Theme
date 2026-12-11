@@ -59,6 +59,11 @@ require_once get_stylesheet_directory() . '/inc/j5-armorsync-units.php';
 require_once get_stylesheet_directory() . '/inc/j5-plate-singles.php';
 // Named discount rows (Factory order savings / Plate Age Discount / Coupon: CODE) in emails, documents, thank-you; per-line "Savings" meta.
 require_once get_stylesheet_directory() . '/inc/j5-order-discounts.php';
+// === J5-DEALS-REWARDS-REQUIRES-START === (WC_DEALS_BUNDLES_CONTRACT_1, WC_REWARDS_CONTRACT_1, 2026-12-10)
+require_once get_stylesheet_directory() . '/inc/j5-deals.php';            // PUT/GET /j5/v1/deals, deal coupons j5-deal-<id>
+require_once get_stylesheet_directory() . '/inc/j5-bundles.php';          // bundle pages + component lines, coupons j5-bundle-<id>
+require_once get_stylesheet_directory() . '/inc/j5-rewards/j5-rewards.php'; // /j5/v1/rewards*, ledger, Reward Center
+// === J5-DEALS-REWARDS-REQUIRES-END ===
 // Shipping rates/totals rounded to cents: MxMerchant rejects sub-cent shipAmount (orders cancelled unpaid).
 require_once get_stylesheet_directory() . '/inc/j5-shipping-rounding.php';
 // Documents: Receipt / Invoice / Packing slip PDFs (emails, My Account, wp-admin). Self-contained in inc/j5-documents/.
