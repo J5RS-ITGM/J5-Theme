@@ -253,3 +253,14 @@ function j5_archive_mobile_menu() {
     </script>
     <?php
 }
+
+
+/**
+ * J5-HIDE-STICKY-SEARCH (Dec 10 2026): the plugin's round floating search button (lower left, "Open sticky
+ * searchbox") is hidden on phones and tablets. It covered product titles and the bottom bar, and the header
+ * already has a search icon. Turn it back on: add_filter( 'j5_hide_sticky_search_mobile', '__return_false' );
+ */
+add_action( 'wp_head', function () {
+	if ( ! apply_filters( 'j5_hide_sticky_search_mobile', true ) ) return;
+	echo '<style id="j5-hide-sticky-search">@media (max-width:1024px){a[aria-label="Open sticky searchbox"]{display:none!important}}</style>' . "\n";
+}, 99 );

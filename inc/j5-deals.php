@@ -724,7 +724,20 @@ function j5dl_render_slidein( $d, $on_buy ) {
 		function mark(){try{localStorage.setItem(key,'1');}catch(e){}}
 		// Never on top of the deal or the buy area: shown only while the add to cart form, the deal box and the deal tag are all off screen.
 		var ready=false,done=false,seen=new Set();
-		function show(){el.hidden=false;requestAnimationFrame(function(){el.classList.add('is-in');});}
+		// Phones: sit just above whatever is pinned to the bottom (sticky Add to Cart bar, SHOP button), never under or behind it.
+		function lift(){
+			if(window.innerWidth>640){el.style.bottom='';return;}
+			var vh=window.innerHeight,top=vh;
+			document.querySelectorAll('#j5StickyCart, .j5-amobile-trigger, a[aria-label="Open sticky searchbox"]').forEach(function(n){
+				var r=n.getBoundingClientRect(),cs=getComputedStyle(n);
+				if(!r.height||cs.display==='none'||cs.visibility==='hidden'||r.top>=vh||r.top<vh*0.5)return;
+				top=Math.min(top,r.top);
+			});
+			el.style.bottom=Math.round(vh-top+10)+'px';
+		}
+		function show(){lift();el.hidden=false;requestAnimationFrame(function(){el.classList.add('is-in');});}
+		var lt=null;window.addEventListener('scroll',function(){if(el.hidden)return;clearTimeout(lt);lt=setTimeout(lift,80);},{passive:true});
+		window.addEventListener('resize',function(){if(!el.hidden)lift();});
 		function soft(){el.classList.remove('is-in');setTimeout(function(){if(!el.classList.contains('is-in'))el.hidden=true;},250);}
 		function sync(){if(done||!ready)return;if(seen.size){soft();}else{show();}}
 		function hide(){done=true;soft();mark();}
