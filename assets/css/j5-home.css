@@ -2143,3 +2143,20 @@ body.j5-home-template .j5-hero-title .j5-hero-sub2 {
 	.j5-home-compare__pill { grid-column: 2; grid-row: 1; }
 	.j5-home-compare__ctas .j5-btn { flex: 1 1 100%; justify-content: center; }
 }
+
+/* === J5-HOME-REWARDS-DEALS (2026-12-10): home Rewards + Deals & Bundles sections (inc/j5-home-rewards-deals.php) === */
+.j5-home-rewards__grid { display: flex; flex-wrap: wrap; align-items: center; gap: 56px; }
+.j5-home-rewards__copy { flex: 1 1 440px; min-width: 0; }
+.j5-home-rewards__tiers { flex: 1 1 520px; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.j5-home-rewards__tier { background: var(--j5-bg-card); border: 1px solid var(--j5-border-hi); border-radius: 10px; padding: 22px 22px 20px; }
+.j5-home-rewards__tier.is-on { border-color: var(--j5-gold); }
+.j5-home .j5-home-rewards__name { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--j5-gold); }
+.j5-home .j5-home-rewards__mult { font-family: 'Bebas Neue', sans-serif; font-size: 40px; line-height: 1; color: var(--j5-ink); margin: 6px 0 8px; }
+.j5-home .j5-home-rewards__perks { font-size: 14px; line-height: 1.45; color: var(--j5-ink-dim); }
+.j5-prod-badge.j5-prod-badge--deal { background: var(--j5-gold) !important; color: #000 !important; }
+.j5-home .j5-prod-dealline { font-size: 12px; line-height: 1.4; color: var(--j5-gold); }
+@media (max-width: 600px) {
+	.j5-home-rewards__grid { gap: 32px; }
+	.j5-home-rewards__tiers { grid-template-columns: 1fr; }
+	.j5-home .j5-home-rewards__mult { font-size: 34px; }
+}

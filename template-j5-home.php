@@ -298,6 +298,12 @@ get_header();
 	</section>
 	<!-- === J5-HOME-CATEGORIES-END === -->
 
+	<?php
+	// J5 Rewards + Deals & Bundles, from the DP feeds; each hides when there is nothing to show (inc/j5-home-rewards-deals.php).
+	if ( function_exists( 'j5_home_rewards_section' ) ) j5_home_rewards_section();
+	if ( function_exists( 'j5_home_deals_section' ) ) j5_home_deals_section();
+	?>
+
 	<?php if ( function_exists( 'j5_home_compare_feature' ) ) j5_home_compare_feature(); /* J5-HOME-COMPARE */ ?>
 
 	<!-- === J5-HOME-NEW-ARRIVALS-START === -->
@@ -341,6 +347,7 @@ get_header();
 	<!-- === J5-HOME-BEST-SELLERS-END === -->
 
 	<!-- === J5-HOME-SERVICES-START === -->
+	<?php if ( apply_filters( 'j5_home_show_services', false ) ) : /* Off since 2026-12-10 (Eric). Turn back on: add_filter( 'j5_home_show_services', '__return_true' ); */ ?>
 	<section class="j5-block j5-services">
 		<div class="j5-container">
 			<div class="j5-block-head">
@@ -378,6 +385,7 @@ get_header();
 			</div>
 		</div>
 	</section>
+	<?php endif; ?>
 	<!-- === J5-HOME-SERVICES-END === -->
 
 	<!-- === J5-HOME-IMPACT-START === -->
@@ -410,6 +418,7 @@ get_header();
 	<!-- === J5-HOME-IMPACT-END === -->
 
 	<!-- === J5-HOME-TESTIMONIALS-START === -->
+	<?php if ( apply_filters( 'j5_home_show_testimonials', false ) ) : /* Off since 2026-12-10 (Eric); the stats row keeps the Google rating. Turn back on: add_filter( 'j5_home_show_testimonials', '__return_true' ); */ ?>
 	<section class="j5-block">
 		<div class="j5-container">
 			<div class="j5-block-head">
@@ -482,6 +491,7 @@ get_header();
 			</div>
 		</div>
 	</section>
+	<?php endif; ?>
 	<!-- === J5-HOME-TESTIMONIALS-END === -->
 
 	<!-- === J5-HOME-ARTICLES-START === -->
