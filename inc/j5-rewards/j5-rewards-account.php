@@ -106,39 +106,88 @@ function j5rw_render_account() {
 	$life  = j5rw_lifetime( $uid );
 	?>
 	<div class="j5rw-account">
-		<div class="j5rw-stats">
-			<div class="j5rw-stat j5rw-stat--main">
-				<span class="j5rw-stat__label">Points</span>
-				<span class="j5rw-stat__value"><?php echo esc_html( number_format_i18n( $pts ) ); ?></span>
-				<?php if ( ! empty( $red['dollars_on'] ) ) : ?><span class="j5rw-stat__sub">Worth <?php echo wp_kses_post( wc_price( $worth ) ); ?> at checkout</span><?php endif; ?>
+		<?php
+		// J5-RW-STATUS: the tier status panel leads the page (Eric, Dec 10 2026).
+		$levels  = array_values( j5rw_levels() );
+		$cur_val = (float) get_user_meta( $uid, '_j5rw_tier_value', true );
+		$basis   = $rules['tiers']['basis'];
+		$months  = (int) $rules['tiers']['period_months'];
+		$fmt_val = function ( $v ) use ( $basis ) {
+			return 'orders' === $basis ? number_format_i18n( (int) $v ) . ' ' . ( 1 === (int) $v ? 'order' : 'orders' ) : wp_strip_all_tags( wc_price( (float) $v, array( 'decimals' => 0 ) ) );
+		};
+		// Fill across the whole ladder: each step between two levels gets an equal share of the bar.
+		$fill = 100;
+		$n    = count( $levels );
+		if ( $n > 1 ) {
+			$fill = 0;
+			for ( $i = 0; $i < $n - 1; $i++ ) {
+				$a = (float) $levels[ $i ]['threshold'];
+				$b = (float) $levels[ $i + 1 ]['threshold'];
+				if ( $cur_val >= $b ) { $fill = ( $i + 1 ) / ( $n - 1 ) * 100; continue; }
+				if ( $cur_val > $a && $b > $a ) $fill = ( $i + ( $cur_val - $a ) / ( $b - $a ) ) / ( $n - 1 ) * 100;
+				break;
+			}
+		}
+		$mine_rank = $tier ? j5rw_level_rank( $tier['key'] ) : -1;
+		?>
+		<section class="j5rw-status" aria-label="Your rewards status">
+			<div class="j5rw-status__top">
+				<div class="j5rw-status__tier">
+					<span class="j5rw-stat__label">Your Status</span>
+					<span class="j5rw-status__name"><?php echo esc_html( $tier ? $tier['name'] : 'Member' ); ?></span>
+					<span class="j5rw-status__perks"><?php echo esc_html( $tier ? j5rw_tier_perks_text( $tier ) : 'Earn points on every order' ); ?></span>
+				</div>
+				<?php if ( $n > 1 ) : ?>
+				<div class="j5rw-status__val">
+					<span class="j5rw-stat__label"><?php echo 'orders' === $basis ? 'Orders' : 'Purchases'; ?><?php echo $months > 0 ? ', Last ' . esc_html( $months ) . ' Months' : ''; ?></span>
+					<span class="j5rw-status__num"><?php echo esc_html( $fmt_val( $cur_val ) ); ?></span>
+				</div>
+				<?php endif; ?>
 			</div>
-			<?php if ( ! empty( $red['credit_on'] ) || $cred > 0 ) : ?>
-			<div class="j5rw-stat">
-				<span class="j5rw-stat__label">Store Credit</span>
-				<span class="j5rw-stat__value"><?php echo wp_kses_post( wc_price( $cred ) ); ?></span>
-				<span class="j5rw-stat__sub">Pays items, shipping and tax</span>
-			</div>
-			<?php endif; ?>
-			<?php if ( $tier ) : ?>
-			<div class="j5rw-stat">
-				<span class="j5rw-stat__label">Tier</span>
-				<span class="j5rw-stat__value j5rw-tier"><?php echo esc_html( $tier['name'] ); ?></span>
-				<span class="j5rw-stat__sub"><?php echo esc_html( j5rw_tier_perks_text( $tier ) ); ?></span>
-			</div>
-			<?php endif; ?>
-		</div>
 
-		<?php if ( $next ) :
-			$cur_val = (float) get_user_meta( $uid, '_j5rw_tier_value', true );
-			$pct     = (float) $next['level']['threshold'] > 0 ? min( 100, $cur_val / (float) $next['level']['threshold'] * 100 ) : 100;
-			$need    = 'orders' === $next['basis'] ? number_format_i18n( (int) ceil( $next['needs'] ) ) . ' more ' . ( 1 === (int) ceil( $next['needs'] ) ? 'order' : 'orders' ) : wp_strip_all_tags( wc_price( $next['needs'] ) ) . ' more in purchases';
-			$period  = (int) $rules['tiers']['period_months'] > 0 ? ' within ' . (int) $rules['tiers']['period_months'] . ' months' : '';
-			?>
-			<div class="j5rw-next">
-				<div class="j5rw-next__text"><strong><?php echo esc_html( $need ); ?></strong> to reach <strong><?php echo esc_html( $next['level']['name'] ); ?></strong><?php echo esc_html( $period ); ?>: <?php echo esc_html( j5rw_tier_perks_text( $next['level'] ) ); ?></div>
-				<div class="j5rw-bar" role="progressbar" aria-valuenow="<?php echo esc_attr( (int) $pct ); ?>" aria-valuemin="0" aria-valuemax="100"><span style="width:<?php echo esc_attr( round( $pct, 1 ) ); ?>%"></span></div>
+			<?php if ( $n > 1 ) : ?>
+			<div class="j5rw-ladder">
+				<div class="j5rw-ladder__track" role="progressbar" aria-label="Progress to the next tier" aria-valuenow="<?php echo esc_attr( (int) $fill ); ?>" aria-valuemin="0" aria-valuemax="100"><span style="width:<?php echo esc_attr( round( $fill, 1 ) ); ?>%"></span></div>
+				<ol class="j5rw-ladder__steps" style="--j5rw-steps:<?php echo (int) $n; ?>">
+					<?php foreach ( $levels as $i => $l ) : $cls = $i < $mine_rank ? 'is-past' : ( $i === $mine_rank ? 'is-now' : '' ); ?>
+						<li class="j5rw-ladder__step <?php echo esc_attr( $cls ); ?>" style="left:<?php echo esc_attr( round( $i / ( $n - 1 ) * 100, 3 ) ); ?>%">
+							<span class="j5rw-ladder__dot" aria-hidden="true"></span>
+							<span class="j5rw-ladder__name"><?php echo esc_html( $l['name'] ); ?></span>
+							<span class="j5rw-ladder__at"><?php echo (float) $l['threshold'] > 0 ? esc_html( $fmt_val( $l['threshold'] ) ) : 'Start'; ?></span>
+						</li>
+					<?php endforeach; ?>
+				</ol>
 			</div>
-		<?php endif; ?>
+			<?php endif; ?>
+
+			<?php if ( $next ) :
+				$need = 'orders' === $next['basis'] ? number_format_i18n( (int) ceil( $next['needs'] ) ) . ' more ' . ( 1 === (int) ceil( $next['needs'] ) ? 'order' : 'orders' ) : wp_strip_all_tags( wc_price( $next['needs'] ) ) . ' more in purchases';
+				?>
+				<p class="j5rw-status__next"><strong><?php echo esc_html( $need ); ?></strong> to reach <strong class="j5rw-tier"><?php echo esc_html( $next['level']['name'] ); ?></strong><?php echo $months > 0 ? ' within ' . esc_html( $months ) . ' months' : ''; ?>. <?php echo esc_html( $next['level']['name'] ); ?> gets you: <?php echo esc_html( j5rw_tier_perks_text( $next['level'] ) ); ?>.</p>
+			<?php elseif ( $tier && $n > 1 ) : ?>
+				<p class="j5rw-status__next">You are at the top tier. Thank you for your business.</p>
+			<?php endif; ?>
+
+			<div class="j5rw-status__stats">
+				<div class="j5rw-status__stat">
+					<span class="j5rw-stat__label">Points</span>
+					<span class="j5rw-stat__value"><?php echo esc_html( number_format_i18n( $pts ) ); ?></span>
+					<?php if ( ! empty( $red['dollars_on'] ) ) : ?><span class="j5rw-stat__sub">Worth <?php echo wp_kses_post( wc_price( $worth ) ); ?> at checkout</span><?php endif; ?>
+				</div>
+				<?php if ( ! empty( $red['credit_on'] ) || $cred > 0 ) : ?>
+				<div class="j5rw-status__stat">
+					<span class="j5rw-stat__label">Store Credit</span>
+					<span class="j5rw-stat__value"><?php echo wp_kses_post( wc_price( $cred ) ); ?></span>
+					<span class="j5rw-stat__sub">Pays items, shipping and tax</span>
+				</div>
+				<?php endif; ?>
+				<div class="j5rw-status__stat">
+					<span class="j5rw-stat__label">Lifetime</span>
+					<span class="j5rw-stat__value"><?php echo esc_html( number_format_i18n( $life['earned'] ) ); ?></span>
+					<span class="j5rw-stat__sub"><?php echo esc_html( number_format_i18n( $life['redeemed'] ) ); ?> used<?php echo (int) $rules['earn']['expire_months'] > 0 ? ', points last ' . (int) $rules['earn']['expire_months'] . ' months' : ''; ?></span>
+				</div>
+			</div>
+		</section>
 
 		<?php if ( $exp ) : ?>
 			<div class="j5rw-expiring">
@@ -159,7 +208,7 @@ function j5rw_render_account() {
 			</div>
 		<?php endif; ?>
 
-		<div class="j5rw-grid">
+		<div class="j5rw-grid j5rw-grid--actions">
 			<?php if ( function_exists( 'j5rw_action' ) && ( $ba = j5rw_action( 'birthday' ) ) ) :
 				$bd     = j5rw_bday( $uid );
 				$locked = j5rw_bday_locked( $uid );
@@ -169,16 +218,15 @@ function j5rw_render_account() {
 				?>
 			<form class="j5rw-card" method="post">
 				<h3>Birthday Bonus</h3>
-				<p><?php echo esc_html( number_format_i18n( (int) $ba['points'] ) ); ?> points on the first day of your birthday month<?php echo $minl ? ' for ' . esc_html( $minl['name'] ) . ' members and up' : ''; ?>.</p>
+				<p><?php echo esc_html( number_format_i18n( (int) $ba['points'] ) ); ?> points on the first day of your birthday month<?php echo $minl ? ' for ' . esc_html( $minl['name'] ) . ' members and up' : ''; ?>.<?php if ( ! $locked ) : ?> <span class="j5rw-hint"><?php echo $bd ? 'You can change it one time, then it locks.' : 'Month and day only. You can change it once after saving.'; ?></span><?php endif; ?></p>
 				<?php if ( $locked ) : ?>
-					<p><strong><?php echo esc_html( $GLOBALS['wp_locale']->get_month( $bm ) . ' ' . $bdd ); ?></strong> <span class="j5rw-hint">(locked; contact us to fix it)</span></p>
+					<p class="j5rw-card__foot"><strong><?php echo esc_html( $GLOBALS['wp_locale']->get_month( $bm ) . ' ' . $bdd ); ?></strong> <span class="j5rw-hint">(locked; contact us to fix it)</span></p>
 				<?php else : ?>
-					<div class="j5rw-row__ctl">
+					<div class="j5rw-row__ctl j5rw-row__ctl--bday">
 						<select name="j5rw_bday_m" aria-label="Birth month"><option value="">Month</option><?php for ( $i = 1; $i <= 12; $i++ ) printf( '<option value="%d"%s>%s</option>', $i, selected( $bm, $i, false ), esc_html( $GLOBALS['wp_locale']->get_month( $i ) ) ); ?></select>
 						<select name="j5rw_bday_d" aria-label="Birth day"><option value="">Day</option><?php for ( $i = 1; $i <= 31; $i++ ) printf( '<option value="%d"%s>%d</option>', $i, selected( $bdd, $i, false ), $i ); ?></select>
 						<button type="submit" class="j5rw-btn" name="j5rw_bday_save" value="1"><?php echo $bd ? 'Change' : 'Save'; ?></button>
 					</div>
-					<p class="j5rw-hint"><?php echo $bd ? 'You can change it one time, then it locks.' : 'Month and day only. You can change it once after saving.'; ?></p>
 				<?php endif; ?>
 				<?php wp_nonce_field( 'j5rw_bday', '_j5rw_bday' ); ?>
 			</form>
@@ -207,15 +255,15 @@ function j5rw_render_account() {
 			</div>
 			<?php endif; ?>
 
-			<div class="j5rw-card">
-				<h3>Ways to Earn</h3>
-				<ul class="j5rw-ways">
-					<?php foreach ( j5rw_ways_to_earn( $uid ) as $w ) : ?>
-						<li><span><?php echo esc_html( $w[0] ); ?></span> <strong><?php echo esc_html( $w[1] ); ?></strong><?php if ( '' !== $w[2] ) : ?> <em class="j5rw-done"><?php echo wp_kses( $w[2], array( 'a' => array( 'href' => array() ) ) ); ?></em><?php endif; ?></li>
-					<?php endforeach; ?>
-				</ul>
-				<p class="j5rw-hint">Lifetime: <?php echo esc_html( number_format_i18n( $life['earned'] ) ); ?> earned, <?php echo esc_html( number_format_i18n( $life['redeemed'] ) ); ?> used<?php echo (int) $rules['earn']['expire_months'] > 0 ? '. Points expire ' . (int) $rules['earn']['expire_months'] . ' months after they are earned.' : '.'; ?></p>
-			</div>
+		</div>
+
+		<div class="j5rw-card j5rw-card--ways">
+			<h3>Ways to Earn</h3>
+			<ul class="j5rw-ways">
+				<?php foreach ( j5rw_ways_to_earn( $uid ) as $w ) : ?>
+					<li><span class="j5rw-ways__what"><?php echo esc_html( $w[0] ); ?><?php if ( '' !== $w[2] ) : ?> <em class="j5rw-done"><?php echo wp_kses( $w[2], array( 'a' => array( 'href' => array() ) ) ); ?></em><?php endif; ?></span> <strong><?php echo esc_html( $w[1] ); ?></strong></li>
+				<?php endforeach; ?>
+			</ul>
 		</div>
 
 		<?php
