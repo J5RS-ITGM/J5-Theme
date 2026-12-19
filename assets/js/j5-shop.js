@@ -1109,14 +1109,14 @@
             }
         }
 
-        /* Other reticles */
+        /* All reticles, fixed order; the featured one is outlined (cards never reshuffle). */
         var grid = rtEl.querySelector( '.j5-rt-grid' );
         if ( ! grid ) { return; }
         grid.innerHTML = '';
         rt.items.forEach( function ( x, i ) {
-            if ( i === state.feat ) { return; }
-            var b = el( 'button', 'j5-rt-card' );
+            var b = el( 'button', 'j5-rt-card' + ( i === state.feat ? ' j5-rt-card--on' : '' ) );
             b.type = 'button';
+            b.setAttribute( 'aria-pressed', i === state.feat ? 'true' : 'false' );
             b.setAttribute( 'data-i', String( i ) );
             var box = el( 'span', 'j5-rt-cimg' );
             setImg( box, cardPic( x, key ), '' );

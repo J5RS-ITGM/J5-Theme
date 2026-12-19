@@ -363,8 +363,9 @@ function j5_sw_render_options( $plan, $labels, $current_value, $field_name ) {
  *                  Products with one of these attributes get a "Reticle(s)" tab listing their
  *                  own reticle terms in selector order. The featured reticle (the one picked
  *                  on the form, else the first) shows instructional_url when it exists, else
- *                  the swatch picture, large and uncropped. The other reticles show as small
- *                  cards with the swatch picture. An Illumination toggle shows when the
+ *                  the swatch picture, large and uncropped. Every reticle shows below as a
+ *                  small card with the swatch picture, in a fixed order; the featured one is
+ *                  outlined (cards never reshuffle). An Illumination toggle shows when the
  *                  product is sold in more than one reticle color and at least one reticle
  *                  has color pictures. Display only (Addendum 2 rule 8).
  *   instructional_note (optional, per value) shows under the featured picture. The store
@@ -653,10 +654,10 @@ function j5_sw_reticle_tab_panel( $product ) {
 			</div>
 			<?php if ( count( $items ) > 1 ) : ?>
 			<div class="j5-rt-others">
-				<div class="j5-rt-eyebrow">Other Reticles for This Optic</div>
+				<div class="j5-rt-eyebrow">All Reticles for This Optic</div>
 				<div class="j5-rt-grid">
-					<?php foreach ( $items as $i => $it ) : if ( 0 === $i ) continue; $cimg = '' !== $it['img'] ? $it['img'] : $it['ins']; ?>
-					<button type="button" class="j5-rt-card" data-i="<?php echo (int) $i; ?>">
+					<?php foreach ( $items as $i => $it ) : $cimg = '' !== $it['img'] ? $it['img'] : $it['ins']; ?>
+					<button type="button" class="j5-rt-card<?php echo 0 === $i ? ' j5-rt-card--on' : ''; ?>" data-i="<?php echo (int) $i; ?>" aria-pressed="<?php echo 0 === $i ? 'true' : 'false'; ?>">
 						<span class="j5-rt-cimg"><?php if ( '' !== $cimg ) : ?><img src="<?php echo esc_url( $cimg ); ?>" alt="" width="600" height="600" loading="lazy" decoding="async"><?php endif; ?></span>
 						<span class="j5-rt-cname"><?php echo esc_html( $it['name'] ); ?></span>
 						<span class="j5-rt-cfoot" hidden></span>
