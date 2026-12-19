@@ -433,6 +433,10 @@ get_header();
                 <?php elseif ( $product->is_type( 'simple' ) ) : ?>
                     <form class="cart j5-simple-form" action="<?php echo esc_url( $product->add_to_cart_url() ); ?>" method="post">
                         <?php
+                        // J5-RT-SHARED: the optic's one reticle, shown, not chosen (swatches Addendum 3, 2d).
+                        if ( function_exists( 'j5_sw_render_shared_reticle' ) ) {
+                            j5_sw_render_shared_reticle( $product );
+                        }
                         // DP product options (_j5_options). See inc/j5-product-options.php.
                         if ( function_exists( 'j5_render_product_options' ) ) {
                             j5_render_product_options( $product );

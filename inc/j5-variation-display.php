@@ -340,6 +340,13 @@ function j5_render_variation_groups( $product, $attributes, $available_variation
 		$index++;
 	}
 
+	/* J5-RT-SHARED (2026-12-19, swatches Addendum 3, 2a): a reticle that is the same on every
+	 * variation arrives as a non-variation attribute. Shown as a display-only row; its picture
+	 * still follows the Reticle Color pick (data-j5-cimg). */
+	if ( function_exists( 'j5_sw_render_shared_reticle' ) ) {
+		j5_sw_render_shared_reticle( $product );
+	}
+
 	/* J5-RT (2026-12-18, swatches Addendum 1): the product's reticle color setup, read by
 	 * j5-shop.js to swap reticle swatch pictures when the color changes. Prints nothing
 	 * when reticle color is off. */

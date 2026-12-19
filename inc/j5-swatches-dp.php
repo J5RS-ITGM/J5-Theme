@@ -670,3 +670,56 @@ function j5_sw_reticle_tab_panel( $product ) {
 	</div>
 	<?php
 }
+
+/* ---- Shared reticle (WC_SWATCHES_CONTRACT_ADDENDUM_3, 2026-12-19) -------------------
+ * DP sends a reticle that is the same on every variation (2a), or the one reticle of a
+ * simple product (2d), as a plain non-variation attribute with one option. There is no
+ * selector, so it renders as a display-only row in the form ("Reticle  [thumb] 6 MOA Dot").
+ * The Reticles tab already reads non-variation attributes (j5_sw_reticle_items).
+ * The attribute stays visible in Additional Information (Addendum 3, 3.4).
+ */
+function j5_sw_render_shared_reticle( $product ) {
+	if ( ! $product instanceof WC_Product ) return;
+	$rs = j5_sw_rs();
+	$rc = j5_sw_rc();
+	$codes = array_merge( $rs['attributes'], $rc['attributes'] );
+	if ( ! $codes ) return;
+	$pc  = j5_sw_product_color( $product );
+	$key = ( $pc && '' === $pc['field'] && '' !== $pc['fixed'] && $pc['fixed'] !== $pc['def'] ) ? $pc['fixed'] : '';
+
+	foreach ( $product->get_attributes() as $attr ) {
+		if ( ! $attr instanceof WC_Product_Attribute ) continue;
+		if ( $product->is_type( 'variable' ) && $attr->get_variation() ) continue; // a real choice: the selector shows it
+		$name = $attr->get_name();
+		if ( ! j5_sw_codes_match( $codes, $name ) ) continue;
+		$fa = j5_sw_feed_attr( $name );
+		if ( ! $fa ) continue;
+		$options = $attr->is_taxonomy()
+			? wp_list_pluck( wc_get_product_terms( $product->get_id(), $name, array( 'fields' => 'all' ) ), 'name' )
+			: array_map( 'strval', $attr->get_options() );
+		$options = array_values( array_filter( $options, 'strlen' ) );
+		if ( 1 !== count( $options ) ) continue;                  // 2a / 2d: exactly one option
+		$label = wp_specialchars_decode( $options[0], ENT_QUOTES );
+		$sw    = j5_sw_value_swatch( $product, $name, $fa, $label );
+		$img   = $sw ? $sw['image_url'] : '';
+		if ( '' !== $key && $sw && ! empty( $sw['color_images'][ $key ] ) ) {
+			$img = $sw['color_images'][ $key ];                    // simple product: its one color
+		}
+		$cattr = ( $pc && '' !== $pc['field'] ) ? j5_sw_color_attrs( $sw ) : '';
+		$noimg = ( '' === $img ) ? ' j5-sw-noimg' : '';
+		$thumb = ( '' !== $img || '' !== $cattr )
+			? '<span class="j5-sw-img"><img src="' . esc_url( $img ) . '" alt="" width="56" height="56" loading="lazy" decoding="async"></span>'
+			: '';
+		$fv    = j5_sw_feed_value( $fa, $label );
+		$shown = ( $fv && ! empty( $fv['store_label'] ) ) ? (string) $fv['store_label'] : $label;
+		printf(
+			'<div class="j5-rt-static"><div class="j5-variant-label">%1$s</div><div class="j5-sw j5-sw--list"><div class="j5-sw-row j5-sw-row--static%2$s"%3$s>%4$s<span class="j5-sw-name">%5$s</span></div></div></div>',
+			esc_html( wc_attribute_label( $name, $product ) ),
+			esc_attr( $noimg ),
+			$cattr, // escaped in j5_sw_color_attrs
+			$thumb, // built from escaped parts
+			esc_html( $shown )
+		);
+		return; // one reticle row
+	}
+}

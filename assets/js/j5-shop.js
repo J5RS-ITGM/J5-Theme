@@ -259,7 +259,11 @@
             },
             isReticleShowing: function () { return !! reticle && idx === 0; },
             showSrc: function ( src, alt ) {
-                if ( ! src || ( reticle && idx === 0 ) ) { return; }
+                if ( ! src ) { return; }
+                /* The picked reticle stays on top only when the reticle pick is what found the
+                 * variation. A later pick (housing color) shows that variation's photo; the
+                 * reticle stays as the first thumbnail (J5-RT-HOLD, section 11). */
+                if ( reticle && idx === 0 && ( ! window.J5RT || window.J5RT.holdReticle() ) ) { return; }
                 var list = items();
                 for ( var i = 0; i < list.length; i++ ) { if ( list[ i ].full === src ) { idx = i; render(); return; } }
                 idx = -1;
@@ -1385,6 +1389,21 @@
         if ( window.J5Gallery ) { window.J5Gallery.clearReticle(); }
     }
 
+    /* J5-RT-HOLD (Dec 19): true while the reticle pick is the customer's latest pick.
+     * Any pick on another selector after it (housing color, size) ends the hold, so the
+     * gallery shows that variation's photo instead of keeping the reticle on top. */
+    var reticleHold = false;
+    var lastOthers = null;
+    var rtFields = {};
+    if ( rt && rt.items ) { rt.items.forEach( function ( it ) { if ( it.field ) { rtFields[ it.field ] = true; } } ); }
+    function otherPicks() {
+        if ( ! form ) { return ''; }
+        return Array.prototype.map.call( form.querySelectorAll( 'select[name^="attribute_"]' ), function ( s ) {
+            return rtFields[ s.name ] ? '' : s.name + '=' + s.value;
+        } ).join( '&' );
+    }
+    window.J5RT = { holdReticle: function () { return reticleHold; } };
+
     /* Rule 3.5: the reticle picked on the form is featured. A new color pick on the
      * form resets the tab's toggle to it. */
     function syncFromForm() {
@@ -1396,6 +1415,10 @@
             var it = rt.items[ i ];
             if ( it.field && fieldValue( it.field ) === it.value ) { picked = i; break; }
         }
+        var others = otherPicks();
+        if ( lastOthers !== null && others !== lastOthers ) { reticleHold = false; }
+        lastOthers = others;
+        if ( picked !== state.lastPick && picked !== null ) { reticleHold = true; }
         var changed = false;
         var pickChanged = picked !== state.lastPick;
         if ( pickChanged ) {

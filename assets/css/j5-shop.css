@@ -1974,3 +1974,7 @@ html.j5-gal-open a[aria-label="Open sticky searchbox"] { display: none !importan
 	.j5-gal-vimg { max-width: 90%; max-height: 90%; }
 	.j5-gal-vgrid { grid-template-columns: repeat(5, minmax(0, 1fr)); justify-content: stretch; }
 }
+
+/* J5-RT-SHARED (Dec 19, swatches Addendum 3): a reticle that isn't a choice, shown as a row. */
+.j5-rt-static { margin: 0 0 18px; }
+.j5-sw-row--static { display: flex; align-items: center; gap: 14px; max-width: 520px; padding: 8px 14px 8px 8px; background: var(--j5-bg-card); border: 1px solid var(--j5-border); border-radius: 4px; color: var(--j5-ink); }
