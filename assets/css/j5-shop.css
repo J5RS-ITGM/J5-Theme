@@ -1978,3 +1978,15 @@ html.j5-gal-open a[aria-label="Open sticky searchbox"] { display: none !importan
 /* J5-RT-SHARED (Dec 19, swatches Addendum 3): a reticle that isn't a choice, shown as a row. */
 .j5-rt-static { margin: 0 0 18px; }
 .j5-sw-row--static { display: flex; align-items: center; gap: 14px; max-width: 520px; padding: 8px 14px 8px 8px; background: var(--j5-bg-card); border: 1px solid var(--j5-border); border-radius: 4px; color: var(--j5-ink); }
+
+/* J5-RT-INSET (Dec 19): the picked reticle as a small card over the product photo.
+   Option j5_reticle_main_mode: inset (default) / replace / off. */
+.j5-gal-inset { position: absolute; left: 12px; bottom: 12px; z-index: 4; width: 34%; min-width: 96px; max-width: 200px; }
+.j5-gal-inset[hidden] { display: none; }
+.j5-gal-inset-open { display: block; width: 100%; padding: 0; overflow: hidden; background: var(--j5-bone); border: 2px solid var(--j5-gold); border-radius: 6px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); cursor: zoom-in; }
+.j5-gal-inset-open img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: contain; mix-blend-mode: normal; transform: none !important; }
+.j5-gal-inset-cap { display: block; padding: 5px 7px; background: var(--j5-ink-bg, #0b0b0b); color: var(--j5-bone); font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 11px; line-height: 1.2; letter-spacing: 0.08em; text-align: left; text-transform: uppercase; }
+.j5-gal-inset-x { position: absolute; top: -10px; right: -10px; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; padding: 0; border: 1px solid var(--j5-border-hi); border-radius: 50%; background: #0b0b0b; color: var(--j5-bone); font-size: 16px; line-height: 1; cursor: pointer; }
+.j5-gal-inset-x:hover, .j5-gal-inset-open:hover { border-color: var(--j5-gold); }
+.j5-gal-inset-open:focus-visible, .j5-gal-inset-x:focus-visible { outline: 2px solid var(--j5-gold); outline-offset: 2px; }
+@media (max-width: 700px) { .j5-gal-inset { width: 28%; left: 10px; bottom: 10px; } }

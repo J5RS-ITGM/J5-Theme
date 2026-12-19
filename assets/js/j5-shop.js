@@ -110,6 +110,7 @@
                 mainImg.alt = it.alt || '';
             }
             mainBox.classList.toggle( 'j5-gal--multi', n > 1 );
+            if ( typeof renderInset === 'function' ) { renderInset(); }
             count.textContent = idx >= 0 ? ( idx + 1 ) + ' / ' + n : '';
             count.hidden = n < 2 || idx < 0;
 
@@ -171,7 +172,7 @@
             } );
             if ( onTap ) {
                 el.addEventListener( 'click', function ( e ) {
-                    if ( e.target.closest( '.j5-gal-arw' ) ) { return; }
+                    if ( e.target.closest( '.j5-gal-arw' ) || e.target.closest( '.j5-gal-inset' ) ) { return; }
                     onTap();
                 } );
             }
@@ -242,7 +243,43 @@
             if ( lastFocus && lastFocus.focus ) { lastFocus.focus(); }
         }
 
+        /* J5-RT-INSET: the picked reticle as a small labeled card over the product photo.
+         * Tap opens the viewer on the reticle; the x hides it until the next reticle pick. */
+        var inset = null, insetData = null, insetHidden = false;
+        function renderInset() {
+            var show = !! insetData && ! insetHidden && ! ( reticle && idx === 0 );
+            if ( ! show ) { if ( inset ) { inset.hidden = true; } return; }
+            if ( ! inset ) {
+                inset = document.createElement( 'div' );
+                inset.className = 'j5-gal-inset';
+                inset.innerHTML = '<button type="button" class="j5-gal-inset-open"><img alt=""><span class="j5-gal-inset-cap"></span></button>' +
+                    '<button type="button" class="j5-gal-inset-x" aria-label="Hide reticle">&times;</button>';
+                mainBox.appendChild( inset );
+                inset.querySelector( '.j5-gal-inset-open' ).addEventListener( 'click', function ( e ) {
+                    e.stopPropagation();
+                    openViewer( reticle ? 0 : ( idx < 0 ? 0 : idx ) );
+                } );
+                inset.querySelector( '.j5-gal-inset-x' ).addEventListener( 'click', function ( e ) {
+                    e.stopPropagation();
+                    insetHidden = true;
+                    renderInset();
+                } );
+                inset.addEventListener( 'touchend', function ( e ) { e.stopPropagation(); } );
+            }
+            var im = inset.querySelector( 'img' );
+            if ( im.getAttribute( 'src' ) !== insetData.thumb ) { im.src = insetData.thumb; }
+            inset.querySelector( '.j5-gal-inset-cap' ).textContent = insetData.name;
+            inset.querySelector( '.j5-gal-inset-open' ).setAttribute( 'aria-label', 'See the ' + insetData.name + ' reticle larger' );
+            inset.hidden = false;
+        }
+
         window.J5Gallery = {
+            /* data {thumb, name} or null; isNewPick un-hides a card the customer closed */
+            setInset: function ( data, isNewPick ) {
+                insetData = data;
+                if ( ! data || isNewPick ) { insetHidden = false; }
+                renderInset();
+            },
             setReticle: function ( r, focus ) {
                 var wasShowing = !! reticle && idx === 0;
                 var had = !! reticle;
@@ -1377,16 +1414,27 @@
         return k === rt.def ? '' : k;
     }
 
-    /* The gallery itself (section 4, window.J5Gallery) owns the thumbnails and viewer. */
+    /* The gallery itself (section 4, window.J5Gallery) owns the thumbnails and viewer.
+     * rt.main (option j5_reticle_main_mode): 'inset' = small card over the photo (default),
+     * 'replace' = the reticle takes over the main picture, 'off' = leave the photo alone. */
+    var mainMode = ( rt && rt.main ) ? rt.main : 'inset';
     function showMainReticle( it, focus ) {
-        if ( ! window.J5Gallery || ! it ) { return; }
+        if ( ! window.J5Gallery || ! it || mainMode === 'off' ) { return; }
         var key = formColorKey();
         var big = featPic( it, key ).u;
         if ( ! big ) { return; }
-        window.J5Gallery.setReticle( { full: big, thumb: cardPic( it, key ) || big, alt: it.name + ' reticle' }, focus );
+        var small = cardPic( it, key ) || big;
+        if ( mainMode === 'inset' ) {
+            window.J5Gallery.setReticle( { full: big, thumb: small, alt: it.name + ' reticle' }, false );
+            window.J5Gallery.setInset( { thumb: small, name: it.name }, focus );
+            return;
+        }
+        window.J5Gallery.setReticle( { full: big, thumb: small, alt: it.name + ' reticle' }, focus );
     }
     function dropMainReticle() {
-        if ( window.J5Gallery ) { window.J5Gallery.clearReticle(); }
+        if ( ! window.J5Gallery ) { return; }
+        window.J5Gallery.clearReticle();
+        if ( window.J5Gallery.setInset ) { window.J5Gallery.setInset( null ); }
     }
 
     /* J5-RT-HOLD (Dec 19): true while the reticle pick is the customer's latest pick.

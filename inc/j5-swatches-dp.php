@@ -629,6 +629,7 @@ function j5_sw_reticle_tab_panel( $product ) {
 		'fixed'  => $pc ? $pc['fixed'] : '',
 		'opts'   => $opts,
 		'toggle' => $has_color_pics && count( $opts ) > 1,
+		'main'   => j5_sw_reticle_main_mode(),
 	);
 
 	$first = $items[0];
@@ -722,4 +723,18 @@ function j5_sw_render_shared_reticle( $product ) {
 		);
 		return; // one reticle row
 	}
+}
+
+/**
+ * How a reticle picked on the form shows on the main product picture (J5-RT-INSET, 2026-12-19).
+ *   inset   (default) a small labeled card over the product photo; tap opens it large
+ *   replace           the reticle takes over the main picture (the Dec 18 behavior)
+ *   off               the main picture never changes; the Reticles tab still works
+ * Switch on the server, no deploy:
+ *   wp option update j5_reticle_main_mode replace
+ *   wp option delete j5_reticle_main_mode          (back to inset)
+ */
+function j5_sw_reticle_main_mode() {
+	$m = (string) apply_filters( 'j5_reticle_main_mode', get_option( 'j5_reticle_main_mode', 'inset' ) );
+	return in_array( $m, array( 'inset', 'replace', 'off' ), true ) ? $m : 'inset';
 }
