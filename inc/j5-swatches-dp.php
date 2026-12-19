@@ -1,6 +1,7 @@
 <?php
 /**
- * J5 swatches from the dealer portal (WC_SWATCHES_CONTRACT_1, 2026-12-10).
+ * J5 swatches from the dealer portal (WC_SWATCHES_CONTRACT_1, 2026-12-10; ADDENDUM_1 reticle
+ * color and ADDENDUM_2 reticle styles + Reticle tab, 2026-12-18: see section 3).
  *
  *   PUT /wp-json/j5/v1/swatches   full replace of how each attribute shows on the
  *                                 product page selectors (DP is the source of truth)
@@ -121,8 +122,10 @@ function j5_sw_cache( $reset = false ) {
 	$stored = get_option( J5_SW_OPTION, array() );
 	$feed   = isset( $stored['feed'] ) && is_array( $stored['feed'] ) ? $stored['feed'] : array();
 	$cache  = array(
-		'attributes' => isset( $feed['attributes'] ) && is_array( $feed['attributes'] ) ? $feed['attributes'] : array(),
-		'products'   => isset( $feed['products'] ) && is_array( $feed['products'] ) ? $feed['products'] : array(),
+		'attributes'     => isset( $feed['attributes'] ) && is_array( $feed['attributes'] ) ? $feed['attributes'] : array(),
+		'products'       => isset( $feed['products'] ) && is_array( $feed['products'] ) ? $feed['products'] : array(),
+		'reticle_color'  => isset( $feed['reticle_color'] ) && is_array( $feed['reticle_color'] ) ? $feed['reticle_color'] : array(),
+		'reticle_styles' => isset( $feed['reticle_styles'] ) && is_array( $feed['reticle_styles'] ) ? $feed['reticle_styles'] : array(),
 	);
 	return $cache;
 }
@@ -199,7 +202,13 @@ function j5_sw_override( $product, $attr_code, $value_code ) {
 	return false;
 }
 
-/** A clean swatch: array( 'colors' => [hex...] (max 2), 'image_url' => url|'' ) or null. */
+/**
+ * A clean swatch, or null when it holds nothing to show:
+ *   colors       [hex...] (max 2)
+ *   image_url    url|''
+ *   color_images key => url          (Addendum 1; only kept when reticle color is on, see j5_sw_group)
+ *   instructional_url, instructional_color_images, instructional_note   (Addendum 2)
+ */
 function j5_sw_clean( $sw ) {
 	if ( ! is_array( $sw ) ) return null;
 	$img    = isset( $sw['image_url'] ) ? esc_url_raw( (string) $sw['image_url'] ) : '';
@@ -209,8 +218,28 @@ function j5_sw_clean( $sw ) {
 		if ( $c ) $colors[] = $c;
 		if ( 2 === count( $colors ) ) break;
 	}
-	if ( '' === $img && ! $colors ) return null;
-	return array( 'colors' => $colors, 'image_url' => $img );
+	$out = array(
+		'colors'                     => $colors,
+		'image_url'                  => $img,
+		'color_images'               => j5_sw_clean_map( isset( $sw['color_images'] ) ? $sw['color_images'] : null ),
+		'instructional_url'          => isset( $sw['instructional_url'] ) ? esc_url_raw( (string) $sw['instructional_url'] ) : '',
+		'instructional_color_images' => j5_sw_clean_map( isset( $sw['instructional_color_images'] ) ? $sw['instructional_color_images'] : null ),
+		'instructional_note'         => isset( $sw['instructional_note'] ) ? trim( sanitize_text_field( (string) $sw['instructional_note'] ) ) : '',
+	);
+	if ( '' === $img && ! $colors && ! $out['color_images'] && '' === $out['instructional_url'] && ! $out['instructional_color_images'] ) return null;
+	return $out;
+}
+
+/** color key => url map from the feed (keys are color value codes, e.g. "green"). */
+function j5_sw_clean_map( $map ) {
+	$out = array();
+	if ( ! is_array( $map ) ) return $out;
+	foreach ( $map as $k => $u ) {
+		$k = strtolower( trim( (string) $k ) );
+		$u = esc_url_raw( (string) $u );
+		if ( '' !== $k && '' !== $u ) $out[ $k ] = $u;
+	}
+	return $out;
 }
 
 /**
@@ -226,20 +255,61 @@ function j5_sw_group( $product, $attribute_name, $labels ) {
 	$fa = j5_sw_feed_attr( $attribute_name );
 	if ( ! $fa ) return null;
 	$display = isset( $fa['display'] ) ? (string) $fa['display'] : 'dropdown';
-	$code    = isset( $fa['code'] ) ? (string) $fa['code'] : '';
 	$out     = array();
 	foreach ( $labels as $value => $label ) {
 		$sw = null;
 		if ( 'color' === $display || 'image' === $display ) {
-			$fv = j5_sw_feed_value( $fa, $label );
-			if ( $fv ) {
-				$ov = j5_sw_override( $product, $code, isset( $fv['code'] ) ? $fv['code'] : '' );
-				$sw = j5_sw_clean( false !== $ov ? $ov : ( isset( $fv['swatch'] ) ? $fv['swatch'] : null ) );
+			$sw = j5_sw_value_swatch( $product, $attribute_name, $fa, $label );
+			// J5-RT: a value DP has no picture for keeps the theme folder picture, if one exists.
+			if ( 'image' === $display && ( ! $sw || ( '' === $sw['image_url'] && ! $sw['color_images'] && ! $sw['colors'] ) ) ) {
+				$folder = j5_swatch_image_url( sanitize_title( $attribute_name ), $value );
+				if ( '' !== $folder ) {
+					$sw = $sw ? $sw : j5_sw_clean( array( 'image_url' => $folder ) );
+					$sw['image_url'] = $folder;
+				}
 			}
 		}
 		$out[ $value ] = $sw;
 	}
-	return array( 'display' => $display, 'options' => $out );
+	return array(
+		'display' => $display,
+		'options' => $out,
+		// J5-RT: reticle attributes with picture swatches show as a vertical list (thumbnail + name).
+		'list'    => 'image' === $display && j5_sw_is_reticle_attr( $attribute_name ),
+	);
+}
+
+/**
+ * One value's swatch on one product (Contract 1 + Addenda 1 and 2).
+ * - products[].overrides replaces the swatch picture for every color (Add. 1 rule 7)
+ *   but never the instructional pictures (Add. 2 rule 7).
+ * - color_images / instructional_color_images are dropped unless reticle color is on
+ *   and this is one of reticle_color.attributes (Add. 1 checks: "enabled false").
+ */
+function j5_sw_value_swatch( $product, $attribute_name, $fa, $label ) {
+	$fv = j5_sw_feed_value( $fa, $label );
+	if ( ! $fv ) return null;
+	$code = isset( $fa['code'] ) ? (string) $fa['code'] : '';
+	$base = j5_sw_clean( isset( $fv['swatch'] ) ? $fv['swatch'] : null );
+	$ov   = j5_sw_override( $product, $code, isset( $fv['code'] ) ? $fv['code'] : '' );
+	if ( false !== $ov ) {
+		$sw = j5_sw_clean( $ov );
+		if ( $sw ) {
+			$sw['color_images'] = array();
+			$sw['overridden']   = true;
+		}
+		if ( $base ) {
+			$sw = $sw ? $sw : array( 'colors' => array(), 'image_url' => '', 'color_images' => array(), 'overridden' => true );
+			foreach ( array( 'instructional_url', 'instructional_color_images', 'instructional_note' ) as $k ) { $sw[ $k ] = $base[ $k ]; }
+		}
+	} else {
+		$sw = $base;
+	}
+	if ( $sw && ! j5_sw_color_on_for( $attribute_name ) ) {
+		$sw['color_images']               = array();
+		$sw['instructional_color_images'] = array();
+	}
+	return $sw;
 }
 
 /** Inline style for a color chip. */
@@ -254,10 +324,15 @@ function j5_sw_chip_style( $colors ) {
  */
 function j5_sw_render_options( $plan, $labels, $current_value, $field_name ) {
 	$kind = $plan['display'];
+	if ( ! empty( $plan['list'] ) ) {
+		j5_sw_render_list( $plan, $labels, $current_value, $field_name );
+		return;
+	}
 	printf( '<div class="j5-variant-pills j5-sw j5-sw--%1$s" data-attribute="%2$s">', esc_attr( $kind ), esc_attr( $field_name ) );
 	foreach ( $labels as $value => $label ) {
 		$sw     = isset( $plan['options'][ $value ] ) ? $plan['options'][ $value ] : null;
 		$active = sanitize_title( $current_value ) === sanitize_title( $value ) ? ' active' : '';
+		if ( $sw && '' === $sw['image_url'] && ! $sw['colors'] ) { $sw = null; } // instructional only: text button here
 		if ( ! $sw ) { // buttons display, or a swatch value with no swatch: text button
 			printf( '<button type="button" class="j5-variant-pill j5-sw-text%1$s" data-value="%2$s" data-j5-label="%3$s">%4$s</button>',
 				esc_attr( $active ), esc_attr( $value ), esc_attr( $label ), esc_html( $label ) );
@@ -274,4 +349,323 @@ function j5_sw_render_options( $plan, $labels, $current_value, $field_name ) {
 			esc_attr( $cls ), esc_attr( $active ), esc_attr( $value ), esc_attr( $label ), $inner ); // $inner built from escaped parts
 	}
 	echo '</div>';
+}
+
+/* -------------------------------------------------------------------------
+ * 3. Reticles (WC_SWATCHES_CONTRACT_ADDENDUM_1 + ADDENDUM_2, 2026-12-18)
+ *
+ *   reticle_color  {enabled, default, attributes[], color_attributes[]}
+ *                  With enabled true, a reticle swatch shows color_images[key] for the
+ *                  product's color (picked on the form, or its only color) and image_url
+ *                  otherwise. The swap is client side (j5-shop.js, J5-RT-COLOR) and only
+ *                  changes pictures: never the picked variation, price, stock or main image.
+ *   reticle_styles {swatch_style, attributes[]}
+ *                  Products with one of these attributes get a "Reticle(s)" tab listing their
+ *                  own reticle terms in selector order. The featured reticle (the one picked
+ *                  on the form, else the first) shows instructional_url when it exists, else
+ *                  the swatch picture, large and uncropped. The other reticles show as small
+ *                  cards with the swatch picture. An Illumination toggle shows when the
+ *                  product is sold in more than one reticle color and at least one reticle
+ *                  has color pictures. Display only (Addendum 2 rule 8).
+ *   instructional_note (optional, per value) shows under the featured picture. The store
+ *                  never writes its own load note.
+ *
+ * Attribute codes in these blocks are DP codes. They are resolved through the feed's
+ * attribute list (code -> feed attribute -> j5_sw_attr_matches), so a store taxonomy like
+ * pa_j5-reticle-option-4 still matches by its label.
+ * ---------------------------------------------------------------------- */
+
+/** reticle_color, normalized. */
+function j5_sw_rc() {
+	$rc = j5_sw_cache()['reticle_color'];
+	return array(
+		'enabled'          => ! empty( $rc['enabled'] ),
+		'default'          => isset( $rc['default'] ) && '' !== (string) $rc['default'] ? strtolower( (string) $rc['default'] ) : 'red',
+		'attributes'       => isset( $rc['attributes'] ) && is_array( $rc['attributes'] ) ? array_values( array_map( 'strval', $rc['attributes'] ) ) : array(),
+		'color_attributes' => isset( $rc['color_attributes'] ) && is_array( $rc['color_attributes'] ) ? array_values( array_map( 'strval', $rc['color_attributes'] ) ) : array(),
+	);
+}
+
+/** reticle_styles, normalized. */
+function j5_sw_rs() {
+	$rs = j5_sw_cache()['reticle_styles'];
+	return array(
+		'swatch_style' => isset( $rs['swatch_style'] ) ? (string) $rs['swatch_style'] : 'plain',
+		'attributes'   => isset( $rs['attributes'] ) && is_array( $rs['attributes'] ) ? array_values( array_map( 'strval', $rs['attributes'] ) ) : array(),
+	);
+}
+
+/** Does any DP attribute code in $codes name the store attribute $attribute_name? */
+function j5_sw_codes_match( $codes, $attribute_name ) {
+	foreach ( (array) $codes as $code ) {
+		$fa = null;
+		foreach ( j5_sw_cache()['attributes'] as $a ) {
+			if ( is_array( $a ) && isset( $a['code'] ) && sanitize_title( $a['code'] ) === sanitize_title( $code ) ) { $fa = $a; break; }
+		}
+		if ( j5_sw_attr_matches( $fa ? $fa : array( 'code' => $code ), $attribute_name ) ) return true;
+	}
+	return false;
+}
+
+/** Feed attribute for a DP code (or a stub with just the code). */
+function j5_sw_feed_attr_by_code( $code ) {
+	foreach ( j5_sw_cache()['attributes'] as $a ) {
+		if ( is_array( $a ) && isset( $a['code'] ) && sanitize_title( $a['code'] ) === sanitize_title( $code ) ) return $a;
+	}
+	return array( 'code' => $code );
+}
+
+function j5_sw_color_on_for( $attribute_name ) {
+	$rc = j5_sw_rc();
+	return $rc['enabled'] && j5_sw_codes_match( $rc['attributes'], $attribute_name );
+}
+
+/** A reticle attribute: in reticle_styles.attributes or reticle_color.attributes. */
+function j5_sw_is_reticle_attr( $attribute_name ) {
+	$rc = j5_sw_rc();
+	return j5_sw_codes_match( array_merge( j5_sw_rs()['attributes'], $rc['attributes'] ), $attribute_name );
+}
+
+/** Color key (the feed value code of a color term) for a color term label, or ''. */
+function j5_sw_color_key( $color_fa, $term_label ) {
+	$fv = j5_sw_feed_value( $color_fa, $term_label );
+	return ( $fv && isset( $fv['code'] ) ) ? strtolower( (string) $fv['code'] ) : '';
+}
+
+/** Store label of a color key ("green" -> "Green"). */
+function j5_sw_color_label( $color_fa, $key ) {
+	foreach ( (array) ( isset( $color_fa['values'] ) ? $color_fa['values'] : array() ) as $v ) {
+		if ( is_array( $v ) && isset( $v['code'] ) && strtolower( (string) $v['code'] ) === $key ) {
+			if ( ! empty( $v['store_label'] ) ) return (string) $v['store_label'];
+			if ( ! empty( $v['label'] ) ) return (string) $v['label'];
+		}
+	}
+	return ucwords( str_replace( '-', ' ', $key ) );
+}
+
+/**
+ * The product's reticle color setup (Addendum 1, section 3, steps 1 to 3). Request-cached.
+ *
+ * @return array|null null when reticle color is off or the product has no reticle color
+ *                    attribute; otherwise array(
+ *                      'def'   => 'red',
+ *                      'field' => 'attribute_pa_reticle-color' when the color is a selector, else '',
+ *                      'fixed' => color key when the product comes in one color, else '',
+ *                      'opts'  => [ {slug, key, label} ] selector options in order (field only),
+ *                    )
+ */
+function j5_sw_product_color( $product ) {
+	static $memo = array();
+	if ( ! $product instanceof WC_Product ) return null;
+	$pid = (int) $product->get_id();
+	if ( array_key_exists( $pid, $memo ) ) return $memo[ $pid ];
+	$memo[ $pid ] = null;
+
+	$rc = j5_sw_rc();
+	if ( ! $rc['enabled'] || ! $rc['attributes'] ) return null;
+
+	$attrs = $product->get_attributes();
+	foreach ( $rc['color_attributes'] as $code ) {               // step 1: first color attribute the product has
+		$color_fa = j5_sw_feed_attr_by_code( $code );
+		foreach ( $attrs as $name => $attr ) {
+			if ( ! $attr instanceof WC_Product_Attribute ) continue;
+			$attr_name = $attr->get_name();
+			if ( ! j5_sw_attr_matches( $color_fa, $attr_name ) ) continue;
+
+			$opts = array();                                        // value => label, in term order
+			if ( $attr->is_taxonomy() ) {
+				foreach ( wc_get_product_terms( $pid, $attr_name, array( 'fields' => 'all' ) ) as $t ) {
+					$opts[ $t->slug ] = wp_specialchars_decode( $t->name, ENT_QUOTES );
+				}
+			} else {
+				foreach ( $attr->get_options() as $o ) { $opts[ (string) $o ] = (string) $o; }
+			}
+			$opts = array_filter( $opts, 'strlen', ARRAY_FILTER_USE_KEY );
+			$out  = array( 'def' => $rc['default'], 'field' => '', 'fixed' => '', 'opts' => array(), 'attr' => $color_fa );
+
+			if ( $product->is_type( 'variable' ) && $attr->get_variation() && count( $opts ) > 1 ) {   // step 2: a selector
+				$out['field'] = 'attribute_' . sanitize_title( $attr_name );
+				foreach ( $opts as $slug => $label ) {
+					$out['opts'][] = array( 'slug' => (string) $slug, 'key' => j5_sw_color_key( $color_fa, $label ), 'label' => $label );
+				}
+			} elseif ( $opts ) {                                    // one color: the product's own value
+				$out['fixed'] = j5_sw_color_key( $color_fa, reset( $opts ) );
+			}
+			return $memo[ $pid ] = $out;
+		}
+	}
+	return $memo[ $pid ] = array( 'def' => $rc['default'], 'field' => '', 'fixed' => '', 'opts' => array(), 'attr' => array() ); // step 2: neither -> default
+}
+
+/**
+ * Data the variation form needs for the color swap. Printed by j5_render_variation_groups()
+ * as a hidden element; read by j5-shop.js (J5-RT-COLOR).
+ */
+function j5_sw_print_color_config( $product ) {
+	$pc = j5_sw_product_color( $product );
+	if ( ! $pc ) return;
+	$map = array();
+	foreach ( $pc['opts'] as $o ) { $map[ $o['slug'] ] = $o['key']; }
+	$cfg = array( 'def' => $pc['def'], 'field' => $pc['field'], 'fixed' => $pc['fixed'], 'map' => (object) $map );
+	printf( '<div class="j5-rt-colorcfg" hidden data-j5-rt-color="%s"></div>', esc_attr( wp_json_encode( $cfg ) ) );
+}
+
+/** Data attributes that let j5-shop.js swap a reticle swatch picture by color. */
+function j5_sw_color_attrs( $sw ) {
+	if ( ! $sw || empty( $sw['color_images'] ) ) return '';
+	return sprintf( ' data-j5-img="%1$s" data-j5-cimg="%2$s"', esc_attr( $sw['image_url'] ), esc_attr( wp_json_encode( $sw['color_images'] ) ) );
+}
+
+/**
+ * Vertical reticle list: one row per value, thumbnail + name (+ stock on the last group).
+ * Same .j5-variant-pill buttons as every other swatch group, so the cascade drives them.
+ */
+function j5_sw_render_list( $plan, $labels, $current_value, $field_name ) {
+	printf( '<div class="j5-variant-pills j5-sw j5-sw--image j5-sw--list" data-attribute="%s">', esc_attr( $field_name ) );
+	foreach ( $labels as $value => $label ) {
+		$sw     = isset( $plan['options'][ $value ] ) ? $plan['options'][ $value ] : null;
+		$active = sanitize_title( $current_value ) === sanitize_title( $value ) ? ' active' : '';
+		$img    = $sw ? $sw['image_url'] : '';
+		$noimg  = ( '' === $img ) ? ' j5-sw-noimg' : '';
+		$thumb  = ( $sw && ( '' !== $img || ! empty( $sw['color_images'] ) ) )
+			? '<span class="j5-sw-img"><img src="' . esc_url( $img ) . '" alt="" width="56" height="56" loading="lazy" decoding="async"></span>'
+			: '';
+		printf(
+			'<button type="button" class="j5-variant-pill j5-sw-row%1$s%2$s" data-value="%3$s" data-j5-label="%4$s"%5$s>%6$s<span class="j5-sw-name">%7$s</span><span class="j5-sw-status"></span></button>',
+			esc_attr( $active ),
+			esc_attr( $noimg ),
+			esc_attr( $value ),
+			esc_attr( wp_specialchars_decode( $label, ENT_QUOTES ) ),
+			j5_sw_color_attrs( $sw ), // escaped inside
+			$thumb,                   // built from escaped parts
+			esc_html( wp_specialchars_decode( $label, ENT_QUOTES ) )
+		);
+	}
+	echo '</div>';
+}
+
+/* ---- Reticle tab ------------------------------------------------------- */
+
+/**
+ * The product's reticles for the tab, in selector order. Request-cached.
+ *
+ * @return array list of array( field, value, name, img, cimg{}, ins, icimg{}, note )
+ */
+function j5_sw_reticle_items( $product ) {
+	static $memo = array();
+	if ( ! $product instanceof WC_Product ) return array();
+	$pid = (int) $product->get_id();
+	if ( isset( $memo[ $pid ] ) ) return $memo[ $pid ];
+	$memo[ $pid ] = array();
+
+	$rs = j5_sw_rs();
+	if ( ! $rs['attributes'] ) return array();
+
+	$items = array();
+	foreach ( $product->get_attributes() as $attr ) {
+		if ( ! $attr instanceof WC_Product_Attribute ) continue;
+		$name = $attr->get_name();
+		if ( ! j5_sw_codes_match( $rs['attributes'], $name ) ) continue;
+		$fa = j5_sw_feed_attr( $name );
+		if ( ! $fa ) continue;
+
+		$options = $attr->is_taxonomy()
+			? wp_list_pluck( wc_get_product_terms( $pid, $name, array( 'fields' => 'all' ) ), 'slug' )
+			: array_map( 'strval', $attr->get_options() );
+		$labels  = j5_variation_option_labels( $product, $name, $options );
+		$labels  = apply_filters( 'j5_variation_option_labels', $labels, $name, $product ); // same order as the selector
+		$field   = ( $product->is_type( 'variable' ) && $attr->get_variation() ) ? 'attribute_' . sanitize_title( $name ) : '';
+
+		foreach ( $labels as $value => $label ) {
+			$label = wp_specialchars_decode( $label, ENT_QUOTES );
+			$sw    = j5_sw_value_swatch( $product, $name, $fa, $label );
+			$img   = $sw ? $sw['image_url'] : '';
+			if ( '' === $img && ( ! $sw || ! $sw['color_images'] ) ) {
+				$img = j5_swatch_image_url( sanitize_title( $name ), $value ); // theme folder fallback
+			}
+			$fv = j5_sw_feed_value( $fa, $label );
+			$it = array(
+				'field' => $field,
+				'value' => (string) $value,
+				'name'  => ( $fv && ! empty( $fv['store_label'] ) ) ? (string) $fv['store_label'] : $label,
+				'img'   => $img,
+				'cimg'  => $sw ? (object) $sw['color_images'] : (object) array(),
+				'ins'   => $sw ? $sw['instructional_url'] : '',
+				'icimg' => $sw ? (object) $sw['instructional_color_images'] : (object) array(),
+				'note'  => $sw ? $sw['instructional_note'] : '',
+			);
+			if ( '' === $it['img'] && '' === $it['ins'] && ! (array) $it['cimg'] && ! (array) $it['icimg'] ) continue; // rule 3.2
+			$items[] = $it;
+		}
+	}
+	return $memo[ $pid ] = $items;
+}
+
+/** Tab button (woocommerce/single-product.php). Hidden when no reticle has a picture (rule 3.3). */
+function j5_sw_reticle_tab_button( $product ) {
+	$items = j5_sw_reticle_items( $product );
+	if ( ! $items ) return;
+	printf( '<button class="j5-tab-btn" data-tab="reticles">%s</button>', count( $items ) > 1 ? 'Reticles' : 'Reticle' );
+}
+
+/** Tab panel. The first reticle is rendered server side; j5-shop.js (J5-RT-TAB) takes over. */
+function j5_sw_reticle_tab_panel( $product ) {
+	$items = j5_sw_reticle_items( $product );
+	if ( ! $items ) return;
+
+	$pc   = j5_sw_product_color( $product );
+	$opts = array();
+	if ( $pc ) {
+		foreach ( $pc['opts'] as $o ) { $opts[] = array( 'slug' => $o['slug'], 'key' => $o['key'], 'label' => $o['label'] ); }
+	}
+	// Illumination toggle: the product is sold in more than one color and some reticle has color pictures.
+	$has_color_pics = false;
+	foreach ( $items as $it ) { if ( (array) $it['cimg'] || (array) $it['icimg'] ) { $has_color_pics = true; break; } }
+	$cfg = array(
+		'items'  => $items,
+		'def'    => $pc ? $pc['def'] : j5_sw_rc()['default'],
+		'field'  => $pc ? $pc['field'] : '',
+		'fixed'  => $pc ? $pc['fixed'] : '',
+		'opts'   => $opts,
+		'toggle' => $has_color_pics && count( $opts ) > 1,
+	);
+
+	$first = $items[0];
+	$fimg  = '' !== $first['ins'] ? $first['ins'] : $first['img'];
+	?>
+	<div class="j5-tab-panel" data-panel="reticles">
+		<div class="j5-rt" data-j5-rt="<?php echo esc_attr( wp_json_encode( $cfg ) ); ?>">
+			<div class="j5-rt-head">
+				<div class="j5-rt-eyebrow">Your Reticle</div>
+				<div class="j5-rt-colors" hidden>
+					<span class="j5-rt-eyebrow j5-rt-eyebrow--mute">Illumination</span>
+					<div class="j5-rt-seg" role="group" aria-label="Illumination color"></div>
+				</div>
+			</div>
+			<div class="j5-rt-feature">
+				<div class="j5-rt-fimg"><?php if ( '' !== $fimg ) : ?><img src="<?php echo esc_url( $fimg ); ?>" alt="<?php echo esc_attr( $first['name'] ); ?>" width="600" height="600" loading="lazy" decoding="async"><?php endif; ?></div>
+				<div class="j5-rt-finfo">
+					<h3 class="j5-rt-fname"><?php echo esc_html( $first['name'] ); ?></h3>
+					<div class="j5-rt-fcolor" hidden></div>
+					<p class="j5-rt-note"<?php echo '' === $first['note'] ? ' hidden' : ''; ?>><?php echo esc_html( $first['note'] ); ?></p>
+					<span class="j5-rt-tag"<?php echo '' !== $first['ins'] ? ' hidden' : ''; ?>>No Range Chart</span>
+				</div>
+			</div>
+			<?php if ( count( $items ) > 1 ) : ?>
+			<div class="j5-rt-others">
+				<div class="j5-rt-eyebrow">Other Reticles for This Optic</div>
+				<div class="j5-rt-grid">
+					<?php foreach ( $items as $i => $it ) : if ( 0 === $i ) continue; $cimg = '' !== $it['img'] ? $it['img'] : $it['ins']; ?>
+					<button type="button" class="j5-rt-card" data-i="<?php echo (int) $i; ?>">
+						<span class="j5-rt-cimg"><?php if ( '' !== $cimg ) : ?><img src="<?php echo esc_url( $cimg ); ?>" alt="" width="600" height="600" loading="lazy" decoding="async"><?php endif; ?></span>
+						<span class="j5-rt-cname"><?php echo esc_html( $it['name'] ); ?></span>
+						<span class="j5-rt-cfoot" hidden></span>
+					</button>
+					<?php endforeach; ?>
+				</div>
+			</div>
+			<?php endif; ?>
+		</div>
+	</div>
+	<?php
 }

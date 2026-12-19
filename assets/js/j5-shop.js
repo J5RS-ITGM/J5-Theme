@@ -380,6 +380,10 @@
                     chainComplete = false;
                 }
             } );
+
+            /* J5-RT (2026-12-18): tell the reticle color swap and the Reticle tab
+             * (section 11) that the picks may have changed. */
+            try { form.dispatchEvent( new CustomEvent( 'j5:var-refresh' ) ); } catch ( e ) {}
         }
 
         /* J5-VAR-FIT-1: pills that don't fit on one line become a dropdown.
@@ -921,3 +925,257 @@
 	if ( document.readyState === 'loading' ) { document.addEventListener( 'DOMContentLoaded', init ); } else { init(); }
 } )();
 
+
+/* ============================================================================
+ *  11. J5-RT (2026-12-18): reticle color swap + Reticle tab
+ *      WC_SWATCHES_CONTRACT_ADDENDUM_1 and ADDENDUM_2. Server side: inc/j5-swatches-dp.php
+ *      section 3. Display only: nothing here changes the picked variation, the price,
+ *      the stock or the main product picture.
+ * ========================================================================== */
+( function () {
+    'use strict';
+
+    var form = document.querySelector( '.j5-variations-form' );
+    function readJson( el, attr ) {
+        if ( ! el ) { return null; }
+        try { return JSON.parse( el.getAttribute( attr ) ); } catch ( e ) { return null; }
+    }
+    var colorCfg = readJson( form ? form.querySelector( '[data-j5-rt-color]' ) : null, 'data-j5-rt-color' );
+    var rtEl = document.querySelector( '.j5-rt[data-j5-rt]' );
+    var rt = readJson( rtEl, 'data-j5-rt' );
+    var hasList = !! ( form && form.querySelector( '.j5-sw--list' ) );
+    if ( ! colorCfg && ! rt && ! hasList ) { return; }
+
+    var variations = form ? readJson( form, 'data-product_variations' ) : null;
+    if ( ! Array.isArray( variations ) ) { variations = null; }
+
+    function fieldValue( field ) {
+        if ( ! form || ! field ) { return ''; }
+        var s = form.querySelector( 'select[name="' + field + '"]' );
+        return s ? s.value : '';
+    }
+
+    /* ---- J5-RT-COLOR: selector swatches follow the color (Addendum 1, rules 1 to 7) ---- */
+    function swapSwatches() {
+        if ( ! form || ! colorCfg ) { return; }
+        var key = '';
+        if ( colorCfg.field ) {
+            var v = fieldValue( colorCfg.field );
+            key = ( v && colorCfg.map && colorCfg.map[ v ] ) ? colorCfg.map[ v ] : '';
+        } else {
+            key = colorCfg.fixed || '';
+        }
+        if ( key === colorCfg.def ) { key = ''; }
+        Array.prototype.forEach.call( form.querySelectorAll( '[data-j5-cimg]' ), function ( btn ) {
+            var map = {};
+            try { map = JSON.parse( btn.getAttribute( 'data-j5-cimg' ) ) || {}; } catch ( e ) { map = {}; }
+            var url = ( key && map[ key ] ) ? map[ key ] : ( btn.getAttribute( 'data-j5-img' ) || '' );
+            var img = btn.querySelector( '.j5-sw-img img' );
+            if ( img && url && img.getAttribute( 'src' ) !== url ) { img.setAttribute( 'src', url ); }
+            btn.classList.toggle( 'j5-sw-noimg', ! url ); /* no picture for this color yet: text only */
+        } );
+    }
+
+    /* Reticle list rows show the factory lead time ("4-6 Wks") like the pills do; CSS can
+     * only read it from the status span itself, so copy it there. */
+    function syncRowStatus() {
+        if ( ! hasList ) { return; }
+        Array.prototype.forEach.call( form.querySelectorAll( '.j5-sw-row' ), function ( row ) {
+            var st = row.querySelector( '.j5-sw-status' );
+            if ( st ) { st.setAttribute( 'data-j5-lead-short', row.getAttribute( 'data-j5-lead-short' ) || '' ); }
+        } );
+    }
+
+    /* ---- J5-RT-TAB: the Reticle tab (Addendum 2, section 3) ---- */
+    var state = { feat: 0, color: null, lastPick: null, lastFormColor: null };
+    var opts = rt && Array.isArray( rt.opts ) ? rt.opts : [];
+
+    function optBy( prop, val ) {
+        for ( var i = 0; i < opts.length; i++ ) { if ( opts[ i ][ prop ] === val ) { return opts[ i ]; } }
+        return null;
+    }
+
+    /* The tab's color: the toggle, else the form's pick, else the product's one color, else default. */
+    function currentColor() {
+        var o = null;
+        if ( state.color ) { o = optBy( 'slug', state.color ); }
+        if ( ! o && rt.field ) { var v = fieldValue( rt.field ); if ( v ) { o = optBy( 'slug', v ); } }
+        if ( o ) { return { slug: o.slug, key: o.key || '', label: o.label }; }
+        if ( ! rt.field && rt.fixed ) { return { slug: '', key: rt.fixed, label: '' }; }
+        var d = optBy( 'key', rt.def );
+        return d ? { slug: d.slug, key: d.key, label: d.label } : { slug: '', key: '', label: '' };
+    }
+
+    function attrOk( v, field, val ) {
+        var a = v.attributes ? v.attributes[ field ] : undefined;
+        return a === undefined || a === '' || a === val;
+    }
+    /* Is this reticle sold in that color on this product? Unknown -> yes. */
+    function offered( it, colorSlug ) {
+        if ( ! variations || ! it.field || ! rt.field || ! colorSlug ) { return true; }
+        return variations.some( function ( v ) { return attrOk( v, it.field, it.value ) && attrOk( v, rt.field, colorSlug ); } );
+    }
+    function offeredLabels( it ) {
+        return opts.filter( function ( o ) { return offered( it, o.slug ); } ).map( function ( o ) { return o.label; } );
+    }
+
+    function pick( map, key ) { return ( key && map && map[ key ] ) ? map[ key ] : ''; }
+    /* Featured picture, rule 3.2 and 3.4: instructional color, color swatch, instructional, swatch. */
+    function featPic( it, key ) {
+        var u = pick( it.icimg, key );
+        if ( u ) { return { u: u, ins: true }; }
+        u = pick( it.cimg, key );
+        if ( u ) { return { u: u, ins: false }; }
+        if ( it.ins ) { return { u: it.ins, ins: true }; }
+        if ( it.img ) { return { u: it.img, ins: false }; }
+        /* Nothing in this color and no main picture: show another color rather than a blank box. */
+        var any = function ( m ) { for ( var k in m ) { if ( m[ k ] ) { return m[ k ]; } } return ''; };
+        u = any( it.icimg );
+        return u ? { u: u, ins: true } : { u: any( it.cimg ), ins: false };
+    }
+    /* Small cards always use the swatch picture (labels can't be read at card size). */
+    function cardPic( it, key ) {
+        var u = pick( it.cimg, key ) || it.img || it.ins;
+        if ( u ) { return u; }
+        for ( var k in it.cimg ) { if ( it.cimg[ k ] ) { return it.cimg[ k ]; } }
+        return '';
+    }
+
+    function el( tag, cls, text ) {
+        var n = document.createElement( tag );
+        if ( cls ) { n.className = cls; }
+        if ( text !== undefined ) { n.textContent = text; }
+        return n;
+    }
+    function dotKey( key ) { return ( key || rt.def || 'red' ).toLowerCase().replace( /[^a-z0-9-]/g, '' ); }
+
+    function setImg( box, url, alt ) {
+        var img = box.querySelector( 'img' );
+        if ( ! url ) { if ( img ) { img.remove(); } return; }
+        if ( ! img ) {
+            img = document.createElement( 'img' );
+            img.width = 600; img.height = 600; img.decoding = 'async';
+            box.appendChild( img );
+        }
+        if ( img.getAttribute( 'src' ) !== url ) { img.setAttribute( 'src', url ); }
+        img.alt = alt || '';
+    }
+
+    function render() {
+        if ( ! rt || ! rtEl ) { return; }
+        var c = currentColor();
+        var key = ( c.key && c.key !== rt.def ) ? c.key : '';
+        var it = rt.items[ state.feat ] || rt.items[ 0 ];
+
+        /* Featured */
+        var p = featPic( it, key );
+        setImg( rtEl.querySelector( '.j5-rt-fimg' ), p.u, it.name );
+        rtEl.querySelector( '.j5-rt-fname' ).textContent = it.name;
+        var note = rtEl.querySelector( '.j5-rt-note' );
+        note.textContent = it.note || '';
+        note.hidden = ! it.note;
+        rtEl.querySelector( '.j5-rt-tag' ).hidden = !! p.ins;
+        var fc = rtEl.querySelector( '.j5-rt-fcolor' );
+        if ( rt.toggle && c.label ) {
+            fc.innerHTML = '';
+            var ok = offered( it, c.slug );
+            fc.appendChild( el( 'span', 'j5-rt-dot j5-rt-dot--' + dotKey( c.key ) ) );
+            fc.appendChild( document.createTextNode( ok ? c.label + ' Illumination' : 'Not Offered in ' + c.label ) );
+            fc.hidden = false;
+        } else {
+            fc.hidden = true;
+        }
+
+        /* Illumination toggle */
+        var wrap = rtEl.querySelector( '.j5-rt-colors' );
+        if ( wrap ) {
+            wrap.hidden = ! rt.toggle;
+            if ( rt.toggle ) {
+                var seg = wrap.querySelector( '.j5-rt-seg' );
+                if ( ! seg.children.length ) {
+                    opts.forEach( function ( o ) {
+                        var b = el( 'button', 'j5-rt-segbtn', o.label );
+                        b.type = 'button';
+                        b.setAttribute( 'data-slug', o.slug );
+                        b.addEventListener( 'click', function () { state.color = o.slug; render(); } );
+                        seg.appendChild( b );
+                    } );
+                }
+                Array.prototype.forEach.call( seg.children, function ( b ) {
+                    var on = b.getAttribute( 'data-slug' ) === c.slug;
+                    b.classList.toggle( 'active', on );
+                    b.setAttribute( 'aria-pressed', on ? 'true' : 'false' );
+                } );
+            }
+        }
+
+        /* Other reticles */
+        var grid = rtEl.querySelector( '.j5-rt-grid' );
+        if ( ! grid ) { return; }
+        grid.innerHTML = '';
+        rt.items.forEach( function ( x, i ) {
+            if ( i === state.feat ) { return; }
+            var b = el( 'button', 'j5-rt-card' );
+            b.type = 'button';
+            b.setAttribute( 'data-i', String( i ) );
+            var box = el( 'span', 'j5-rt-cimg' );
+            setImg( box, cardPic( x, key ), '' );
+            b.appendChild( box );
+            b.appendChild( el( 'span', 'j5-rt-cname', x.name ) );
+            if ( rt.toggle && c.label ) {
+                var ok = offered( x, c.slug );
+                var foot = el( 'span', 'j5-rt-cfoot' );
+                var labels = offeredLabels( x );
+                var dot = ok ? c.key : ( optBy( 'label', labels[ 0 ] ) || {} ).key;
+                foot.appendChild( el( 'span', 'j5-rt-dot j5-rt-dot--' + dotKey( dot ) ) );
+                foot.appendChild( document.createTextNode( ok ? c.label : ( labels.length ? labels.join( ' / ' ) + ' Only' : 'Not Offered' ) ) );
+                b.appendChild( foot );
+                b.classList.toggle( 'j5-rt-card--off', ! ok );
+            }
+            b.addEventListener( 'click', function () {
+                state.feat = i;
+                render();
+                var f = rtEl.querySelector( '.j5-rt-feature' );
+                if ( f && f.getBoundingClientRect().top < 0 ) { f.scrollIntoView( { behavior: 'smooth', block: 'start' } ); }
+            } );
+            grid.appendChild( b );
+        } );
+    }
+
+    /* Rule 3.5: the reticle picked on the form is featured. A new color pick on the
+     * form resets the tab's toggle to it. */
+    function syncFromForm() {
+        swapSwatches();
+        syncRowStatus();
+        if ( ! rt || ! rtEl || ! rt.items || ! rt.items.length ) { return; }
+        var picked = null;
+        for ( var i = 0; i < rt.items.length; i++ ) {
+            var it = rt.items[ i ];
+            if ( it.field && fieldValue( it.field ) === it.value ) { picked = i; break; }
+        }
+        var changed = false;
+        if ( picked !== state.lastPick ) {
+            state.lastPick = picked;
+            if ( picked !== null ) { state.feat = picked; }
+            changed = true;
+        }
+        var fcol = rt.field ? fieldValue( rt.field ) : '';
+        if ( fcol !== state.lastFormColor ) {
+            state.lastFormColor = fcol;
+            state.color = null;
+            changed = true;
+        }
+        if ( changed ) { render(); }
+    }
+
+    if ( form ) {
+        form.addEventListener( 'j5:var-refresh', syncFromForm );
+        if ( window.jQuery ) {
+            window.jQuery( form ).on( 'found_variation hide_variation reset_data woocommerce_variation_select_change', function () {
+                setTimeout( syncFromForm, 0 );
+            } );
+        }
+    }
+    syncFromForm();
+    if ( rt && rtEl ) { render(); }
+} )();

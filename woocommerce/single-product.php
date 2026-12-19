@@ -520,6 +520,7 @@ get_header();
                 <button class="j5-tab-btn active" data-tab="description">Description</button>
                 <?php $j5_ballistics_html = function_exists( 'j5tm_render_ballistics' ) ? j5tm_render_ballistics( $product ) : ''; /* J5-BALLISTICS */ ?>
                 <?php if ( '' !== $j5_ballistics_html ) : ?><button class="j5-tab-btn" data-tab="ballistics">Ballistics</button><?php endif; ?>
+                <?php if ( function_exists( 'j5_sw_reticle_tab_button' ) ) { j5_sw_reticle_tab_button( $product ); } /* J5-RT: DP reticles, inc/j5-swatches-dp.php */ ?>
                 <button class="j5-tab-btn" data-tab="specs">Specifications</button>
                 <?php if ( function_exists( 'j5_render_spec_sheets_tab_button' ) ) { j5_render_spec_sheets_tab_button( $product ); } /* J5-SPECSHEETS */ ?>
                 <button class="j5-tab-btn" data-tab="reviews">Reviews <?php if ( $review_cnt > 0 ) echo '<span class="count">(' . esc_html( $review_cnt ) . ')</span>'; ?></button>
@@ -537,6 +538,8 @@ get_header();
                     <?php echo $j5_ballistics_html; // escaped inside (inc/j5-threat-matrix.php) ?>
                 </div>
                 <?php endif; ?>
+
+                <?php if ( function_exists( 'j5_sw_reticle_tab_panel' ) ) { j5_sw_reticle_tab_panel( $product ); } /* J5-RT */ ?>
 
                 <div class="j5-tab-panel" data-panel="specs">
                     <?php

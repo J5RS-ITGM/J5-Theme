@@ -339,4 +339,11 @@ function j5_render_variation_groups( $product, $attributes, $available_variation
 		<?php
 		$index++;
 	}
+
+	/* J5-RT (2026-12-18, swatches Addendum 1): the product's reticle color setup, read by
+	 * j5-shop.js to swap reticle swatch pictures when the color changes. Prints nothing
+	 * when reticle color is off. */
+	if ( function_exists( 'j5_sw_print_color_config' ) ) {
+		j5_sw_print_color_config( $product );
+	}
 }
