@@ -1142,6 +1142,94 @@
         } );
     }
 
+    /* ---- J5-RT-MAIN (Dec 18): the reticle picked on the form becomes the main product
+     * picture (instructional when it exists, same picture as the tab's featured one) and
+     * an extra first thumbnail in the gallery. The optic's own photos stay one tap away.
+     * Overrides Addendum 2 rule 8 for the form pick only; the tab itself never touches it. */
+    var mainImg = document.getElementById( 'j5-gallery-main-img' );
+    var gallery = mainImg ? mainImg.closest( '.j5-product-gallery' ) : null;
+    var rtThumb = null;
+    var mainOwned = false; /* true while the main picture is showing the picked reticle */
+
+    function formColorKey() {
+        if ( ! rt ) { return ''; }
+        var c = null;
+        if ( rt.field ) { var v = fieldValue( rt.field ); if ( v ) { c = optBy( 'slug', v ); } }
+        var k = c ? ( c.key || '' ) : ( rt.field ? '' : ( rt.fixed || '' ) );
+        return k === rt.def ? '' : k;
+    }
+
+    function showMainReticle( it ) {
+        if ( ! mainImg || ! gallery || ! it ) { return; }
+        var key = formColorKey();
+        var big = featPic( it, key ).u;
+        if ( ! big ) { return; }
+        var small = cardPic( it, key ) || big;
+        var thumbs = gallery.querySelector( '.j5-gallery-thumbs' );
+        if ( ! thumbs ) {
+            /* One-photo product: no thumbnail row yet. Add one with the photo, so the
+             * customer can still get back to it. */
+            thumbs = el( 'div', 'j5-gallery-thumbs' );
+            var photo = el( 'button', 'j5-gallery-thumb' );
+            photo.type = 'button';
+            photo.setAttribute( 'data-full', mainImg.getAttribute( 'src' ) );
+            var pimg = document.createElement( 'img' );
+            pimg.src = mainImg.getAttribute( 'src' );
+            pimg.alt = mainImg.alt || '';
+            photo.appendChild( pimg );
+            photo.addEventListener( 'click', function () {
+                mainImg.src = photo.getAttribute( 'data-full' );
+                Array.prototype.forEach.call( gallery.querySelectorAll( '.j5-gallery-thumb' ), function ( t ) { t.classList.remove( 'active' ); } );
+                photo.classList.add( 'active' );
+            } );
+            thumbs.appendChild( photo );
+            gallery.appendChild( thumbs );
+        }
+        if ( ! rtThumb ) {
+            rtThumb = el( 'button', 'j5-gallery-thumb j5-gallery-thumb--reticle' );
+            rtThumb.type = 'button';
+            rtThumb.appendChild( document.createElement( 'img' ) );
+            rtThumb.addEventListener( 'click', function () {
+                var u = rtThumb.getAttribute( 'data-full' );
+                if ( u ) { mainImg.src = u; mainImg.alt = rtThumb.getAttribute( 'data-alt' ) || ''; }
+                Array.prototype.forEach.call( gallery.querySelectorAll( '.j5-gallery-thumb' ), function ( t ) { t.classList.remove( 'active' ); } );
+                rtThumb.classList.add( 'active' );
+                mainOwned = true;
+            } );
+            /* A tap on one of the optic's own photos hands the main picture back. */
+            gallery.addEventListener( 'click', function ( e ) {
+                var t = e.target.closest ? e.target.closest( '.j5-gallery-thumb' ) : null;
+                if ( t && t !== rtThumb ) { mainOwned = false; }
+            } );
+        }
+        if ( rtThumb.parentNode !== thumbs ) { thumbs.insertBefore( rtThumb, thumbs.firstChild ); }
+        rtThumb.setAttribute( 'data-full', big );
+        rtThumb.setAttribute( 'data-alt', it.name + ' reticle' );
+        rtThumb.setAttribute( 'aria-label', it.name + ' reticle' );
+        rtThumb.querySelector( 'img' ).src = small;
+        rtThumb.querySelector( 'img' ).alt = it.name + ' reticle';
+        mainImg.src = big;
+        mainImg.alt = it.name + ' reticle';
+        Array.prototype.forEach.call( gallery.querySelectorAll( '.j5-gallery-thumb' ), function ( t ) { t.classList.remove( 'active' ); } );
+        rtThumb.classList.add( 'active' );
+        mainOwned = true;
+    }
+
+    function dropMainReticle() {
+        if ( ! rtThumb ) { return; }
+        var showing = mainOwned;
+        rtThumb.remove();
+        rtThumb = null;
+        mainOwned = false;
+        if ( showing && gallery ) {
+            var first = gallery.querySelector( '.j5-gallery-thumb' );
+            if ( first && first.getAttribute( 'data-full' ) ) {
+                mainImg.src = first.getAttribute( 'data-full' );
+                first.classList.add( 'active' );
+            }
+        }
+    }
+
     /* Rule 3.5: the reticle picked on the form is featured. A new color pick on the
      * form resets the tab's toggle to it. */
     function syncFromForm() {
@@ -1154,18 +1242,37 @@
             if ( it.field && fieldValue( it.field ) === it.value ) { picked = i; break; }
         }
         var changed = false;
-        if ( picked !== state.lastPick ) {
+        var pickChanged = picked !== state.lastPick;
+        if ( pickChanged ) {
             state.lastPick = picked;
             if ( picked !== null ) { state.feat = picked; }
             changed = true;
         }
         var fcol = rt.field ? fieldValue( rt.field ) : '';
-        if ( fcol !== state.lastFormColor ) {
+        var colorChanged = fcol !== state.lastFormColor;
+        if ( colorChanged ) {
             state.lastFormColor = fcol;
             state.color = null;
             changed = true;
         }
         if ( changed ) { render(); }
+        if ( picked === null ) {
+            dropMainReticle();
+        } else if ( pickChanged || ( colorChanged && mainOwned ) ) {
+            showMainReticle( rt.items[ picked ] );
+        }
+    }
+
+    /* J5-VARIATION-IMAGE-PATCH-1 puts the variation's photo in the main picture on
+     * found_variation, right after a reticle pick. Put the reticle back on top of it. */
+    if ( form && window.jQuery ) {
+        window.jQuery( form ).on( 'found_variation', function () {
+            setTimeout( function () {
+                if ( mainOwned && rtThumb && mainImg.getAttribute( 'src' ) !== rtThumb.getAttribute( 'data-full' ) ) {
+                    mainImg.src = rtThumb.getAttribute( 'data-full' );
+                }
+            }, 0 );
+        } );
     }
 
     if ( form ) {
