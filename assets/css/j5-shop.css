@@ -1953,14 +1953,24 @@ body.j5-rich-cat .j5-shop-title {
 @media (hover: none) { .j5-gal-arw { width: 36px; height: 36px; font-size: 22px; } .j5-gallery-main:hover img { transform: none; } }
 
 html.j5-gal-open, html.j5-gal-open body { overflow: hidden; }
-.j5-gal-viewer { position: fixed; inset: 0; z-index: 100000; display: flex; flex-direction: column; background: #060708; padding: 14px clamp(12px, 3vw, 32px) 18px; }
+html.j5-gal-open a[aria-label="Open sticky searchbox"] { display: none !important; }
+/* J5-GALLERY-2b (Dec 18): the viewer is a centered panel on desktop, full screen on phones. */
+.j5-gal-viewer { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center; padding: 3vh 3vw; background: rgba(6, 7, 8, 0.88); }
 .j5-gal-viewer[hidden] { display: none; }
-.j5-gal-vbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.j5-gal-vpanel { display: flex; flex-direction: column; width: min(880px, 100%); max-height: 94vh; padding: 14px; background: #0b0c0e; border: 1px solid var(--j5-border-hi); border-radius: 6px; }
+.j5-gal-vbar { flex: none; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .j5-gal-vcount { font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 0.1em; color: var(--j5-gold); text-transform: uppercase; }
 .j5-gal-vclose { min-height: 40px; padding: 8px 16px; background: transparent; color: var(--j5-bone); border: 1px solid var(--j5-border-hi); border-radius: 4px; font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
 .j5-gal-vclose:hover { border-color: var(--j5-gold); }
-.j5-gal-vstage { position: relative; flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; background: #f5f1e8; border-radius: 4px; touch-action: pan-y; }
-.j5-gal-vimg { max-width: 92%; max-height: 92%; object-fit: contain; mix-blend-mode: multiply; }
+.j5-gal-vstage { position: relative; flex: none; height: min(62vh, 640px); display: flex; align-items: center; justify-content: center; overflow: hidden; background: #f5f1e8; border-radius: 4px; touch-action: pan-y; }
+.j5-gal-vimg { max-width: 86%; max-height: 86%; object-fit: contain; mix-blend-mode: multiply; }
 .j5-gal-vstage .j5-gal-arw { display: flex; }
-.j5-gal-vgrid { flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; margin-top: 12px; max-height: 30vh; overflow-y: auto; }
+.j5-gal-vgrid { flex: 0 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 72px)); justify-content: center; gap: 8px; margin-top: 12px; overflow-y: auto; }
 .j5-gal-vgrid .j5-gallery-thumb.active { border-color: var(--j5-gold); }
+@media (max-width: 700px) {
+	.j5-gal-viewer { padding: 0; align-items: stretch; }
+	.j5-gal-vpanel { width: 100%; max-height: none; height: 100%; justify-content: center; padding: 12px; border: 0; border-radius: 0; }
+	.j5-gal-vstage { height: auto; aspect-ratio: 1 / 1; }
+	.j5-gal-vimg { max-width: 90%; max-height: 90%; }
+	.j5-gal-vgrid { grid-template-columns: repeat(5, minmax(0, 1fr)); justify-content: stretch; }
+}

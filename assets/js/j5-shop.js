@@ -187,10 +187,10 @@
             viewer.setAttribute( 'aria-modal', 'true' );
             viewer.setAttribute( 'aria-label', 'Product pictures' );
             viewer.hidden = true;
-            viewer.innerHTML = '<div class="j5-gal-vbar"><span class="j5-gal-vcount"></span><button type="button" class="j5-gal-vclose">Close</button></div>' +
+            viewer.innerHTML = '<div class="j5-gal-vpanel"><div class="j5-gal-vbar"><span class="j5-gal-vcount"></span><button type="button" class="j5-gal-vclose">Close</button></div>' +
                 '<div class="j5-gal-vstage"><button type="button" class="j5-gal-arw j5-gal-arw--prev" aria-label="Previous picture">&#8249;</button>' +
                 '<img class="j5-gal-vimg" alt=""><button type="button" class="j5-gal-arw j5-gal-arw--next" aria-label="Next picture">&#8250;</button></div>' +
-                '<div class="j5-gal-vgrid"></div>';
+                '<div class="j5-gal-vgrid"></div></div>';
             document.body.appendChild( viewer );
             vImg = viewer.querySelector( '.j5-gal-vimg' );
             vCount = viewer.querySelector( '.j5-gal-vcount' );
