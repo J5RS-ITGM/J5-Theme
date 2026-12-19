@@ -44,19 +44,232 @@
         } );
     } );
 
-    /* ============ 4. GALLERY THUMBS (single product) ============ */
-    var galleryMain = $( '#j5-gallery-main-img' );
-    if ( galleryMain ) {
-        $$( '.j5-gallery-thumb' ).forEach( function( thumb ) {
-            thumb.addEventListener( 'click', function() {
-                var full = thumb.getAttribute( 'data-full' );
-                if ( ! full ) return;
-                galleryMain.src = full;
-                $$( '.j5-gallery-thumb' ).forEach( function( t ) { t.classList.remove( 'active' ); } );
-                thumb.classList.add( 'active' );
-            } );
+    /* ============ 4. GALLERY (J5-GALLERY-2, 2026-12-18) ============
+     * One row of thumbnails, at most 5. With more pictures the 5th tile shows "+N"
+     * and opens a full-screen viewer with every picture. Arrows, a counter and swipe on
+     * the main picture; tapping the main picture opens the viewer too.
+     * Other code talks to it through window.J5Gallery:
+     *   setReticle( {full, thumb, alt}, focus )  picked reticle as the first picture (section 11)
+     *   clearReticle()                           reticle pick cleared
+     *   isReticleShowing()
+     *   showSrc( src, alt )                      variation photo (J5-VARIATION-IMAGE-PATCH-1);
+     *                                            ignored while the picked reticle is showing
+     * Styles: j5-shop.css, J5-GALLERY-2. */
+    ( function () {
+        var mainImg = $( '#j5-gallery-main-img' );
+        if ( ! mainImg ) { return; }
+        var mainBox = mainImg.closest( '.j5-gallery-main' );
+        var gallery = mainImg.closest( '.j5-product-gallery' );
+        if ( ! mainBox || ! gallery ) { return; }
+        var MAX = 5;
+
+        var photos = [];
+        $$( '.j5-gallery-thumb', gallery ).forEach( function ( t ) {
+            var full = t.getAttribute( 'data-full' );
+            var im = t.querySelector( 'img' );
+            if ( full ) { photos.push( { full: full, thumb: im ? im.getAttribute( 'src' ) : full, alt: im ? im.alt : '' } ); }
         } );
-    }
+        if ( ! photos.length ) {
+            photos.push( { full: mainImg.getAttribute( 'src' ), thumb: mainImg.getAttribute( 'src' ), alt: mainImg.alt || '' } );
+        }
+        var reticle = null;
+        var idx = 0;          /* index into items(); -1 = a variation photo that isn't in the gallery */
+        var thumbsEl = $( '.j5-gallery-thumbs', gallery );
+
+        function items() { return reticle ? [ reticle ].concat( photos ) : photos; }
+
+        function btn( cls, label, html ) {
+            var b = document.createElement( 'button' );
+            b.type = 'button';
+            b.className = cls;
+            b.setAttribute( 'aria-label', label );
+            b.innerHTML = html;
+            return b;
+        }
+        var prev = btn( 'j5-gal-arw j5-gal-arw--prev', 'Previous picture', '&#8249;' );
+        var next = btn( 'j5-gal-arw j5-gal-arw--next', 'Next picture', '&#8250;' );
+        var count = document.createElement( 'span' );
+        count.className = 'j5-gal-count';
+        mainBox.appendChild( prev );
+        mainBox.appendChild( next );
+        mainBox.appendChild( count );
+
+        function go( i ) {
+            var n = items().length;
+            idx = ( ( i % n ) + n ) % n;
+            render();
+        }
+
+        function render() {
+            var list = items();
+            var n = list.length;
+            if ( idx >= n ) { idx = 0; }
+            if ( idx >= 0 ) {
+                var it = list[ idx ];
+                if ( mainImg.getAttribute( 'src' ) !== it.full ) { mainImg.src = it.full; }
+                mainImg.alt = it.alt || '';
+            }
+            mainBox.classList.toggle( 'j5-gal--multi', n > 1 );
+            count.textContent = idx >= 0 ? ( idx + 1 ) + ' / ' + n : '';
+            count.hidden = n < 2 || idx < 0;
+
+            if ( n < 2 ) {
+                if ( thumbsEl ) { thumbsEl.hidden = true; }
+                return;
+            }
+            if ( ! thumbsEl ) {
+                thumbsEl = document.createElement( 'div' );
+                thumbsEl.className = 'j5-gallery-thumbs';
+                gallery.appendChild( thumbsEl );
+            }
+            thumbsEl.hidden = false;
+            thumbsEl.innerHTML = '';
+            var shown = n > MAX ? MAX - 1 : n;
+            for ( var i = 0; i < shown; i++ ) {
+                ( function ( i ) {
+                    var it = list[ i ];
+                    var t = btn( 'j5-gallery-thumb' + ( reticle && i === 0 ? ' j5-gallery-thumb--reticle' : '' ) + ( i === idx ? ' active' : '' ),
+                        'Picture ' + ( i + 1 ) + ' of ' + n, '' );
+                    var im = document.createElement( 'img' );
+                    im.src = it.thumb || it.full;
+                    im.alt = '';
+                    im.loading = 'lazy';
+                    t.appendChild( im );
+                    t.addEventListener( 'click', function () { go( i ); } );
+                    thumbsEl.appendChild( t );
+                } )( i );
+            }
+            if ( n > MAX ) {
+                var rest = n - ( MAX - 1 );
+                var m = btn( 'j5-gallery-thumb j5-gallery-thumb--more' + ( idx >= MAX - 1 ? ' active' : '' ), 'See all ' + n + ' pictures', '' );
+                var im2 = document.createElement( 'img' );
+                im2.src = list[ MAX - 1 ].thumb || list[ MAX - 1 ].full;
+                im2.alt = '';
+                im2.loading = 'lazy';
+                m.appendChild( im2 );
+                var lab = document.createElement( 'span' );
+                lab.className = 'j5-gal-more';
+                lab.textContent = '+' + rest;
+                m.appendChild( lab );
+                m.addEventListener( 'click', function () { openViewer( idx >= MAX - 1 ? idx : MAX - 1 ); } );
+                thumbsEl.appendChild( m );
+            }
+        }
+
+        prev.addEventListener( 'click', function ( e ) { e.stopPropagation(); go( ( idx < 0 ? 0 : idx ) - 1 ); } );
+        next.addEventListener( 'click', function ( e ) { e.stopPropagation(); go( ( idx < 0 ? -1 : idx ) + 1 ); } );
+
+        /* Swipe on the main picture; a plain tap opens the viewer. */
+        function swipe( el, onLeft, onRight, onTap ) {
+            var sx = null, sy = null;
+            el.addEventListener( 'touchstart', function ( e ) { sx = e.touches[ 0 ].clientX; sy = e.touches[ 0 ].clientY; }, { passive: true } );
+            el.addEventListener( 'touchend', function ( e ) {
+                if ( sx === null ) { return; }
+                var dx = e.changedTouches[ 0 ].clientX - sx, dy = e.changedTouches[ 0 ].clientY - sy;
+                sx = null;
+                if ( Math.abs( dx ) > 40 && Math.abs( dx ) > Math.abs( dy ) ) { e.preventDefault(); ( dx < 0 ? onLeft : onRight )(); }
+            } );
+            if ( onTap ) {
+                el.addEventListener( 'click', function ( e ) {
+                    if ( e.target.closest( '.j5-gal-arw' ) ) { return; }
+                    onTap();
+                } );
+            }
+        }
+        swipe( mainBox, function () { go( idx + 1 ); }, function () { go( idx - 1 ); }, function () { if ( items().length > 1 ) { openViewer( idx < 0 ? 0 : idx ); } } );
+
+        /* Full-screen viewer */
+        var viewer = null, vImg, vCount, vGrid, vIdx = 0, lastFocus = null;
+        function buildViewer() {
+            viewer = document.createElement( 'div' );
+            viewer.className = 'j5-gal-viewer';
+            viewer.setAttribute( 'role', 'dialog' );
+            viewer.setAttribute( 'aria-modal', 'true' );
+            viewer.setAttribute( 'aria-label', 'Product pictures' );
+            viewer.hidden = true;
+            viewer.innerHTML = '<div class="j5-gal-vbar"><span class="j5-gal-vcount"></span><button type="button" class="j5-gal-vclose">Close</button></div>' +
+                '<div class="j5-gal-vstage"><button type="button" class="j5-gal-arw j5-gal-arw--prev" aria-label="Previous picture">&#8249;</button>' +
+                '<img class="j5-gal-vimg" alt=""><button type="button" class="j5-gal-arw j5-gal-arw--next" aria-label="Next picture">&#8250;</button></div>' +
+                '<div class="j5-gal-vgrid"></div>';
+            document.body.appendChild( viewer );
+            vImg = viewer.querySelector( '.j5-gal-vimg' );
+            vCount = viewer.querySelector( '.j5-gal-vcount' );
+            vGrid = viewer.querySelector( '.j5-gal-vgrid' );
+            viewer.querySelector( '.j5-gal-vclose' ).addEventListener( 'click', closeViewer );
+            viewer.querySelector( '.j5-gal-vstage .j5-gal-arw--prev' ).addEventListener( 'click', function () { vGo( vIdx - 1 ); } );
+            viewer.querySelector( '.j5-gal-vstage .j5-gal-arw--next' ).addEventListener( 'click', function () { vGo( vIdx + 1 ); } );
+            swipe( viewer.querySelector( '.j5-gal-vstage' ), function () { vGo( vIdx + 1 ); }, function () { vGo( vIdx - 1 ); } );
+            viewer.addEventListener( 'click', function ( e ) { if ( e.target === viewer ) { closeViewer(); } } );
+            document.addEventListener( 'keydown', function ( e ) {
+                if ( ! viewer || viewer.hidden ) { return; }
+                if ( e.key === 'Escape' ) { closeViewer(); }
+                else if ( e.key === 'ArrowLeft' ) { vGo( vIdx - 1 ); }
+                else if ( e.key === 'ArrowRight' ) { vGo( vIdx + 1 ); }
+            } );
+        }
+        function vGo( i ) {
+            var list = items(), n = list.length;
+            vIdx = ( ( i % n ) + n ) % n;
+            vImg.src = list[ vIdx ].full;
+            vImg.alt = list[ vIdx ].alt || '';
+            vCount.textContent = ( vIdx + 1 ) + ' / ' + n;
+            Array.prototype.forEach.call( vGrid.children, function ( c, j ) { c.classList.toggle( 'active', j === vIdx ); } );
+        }
+        function openViewer( i ) {
+            if ( ! viewer ) { buildViewer(); }
+            var list = items();
+            vGrid.innerHTML = '';
+            list.forEach( function ( it, j ) {
+                var t = btn( 'j5-gallery-thumb', 'Picture ' + ( j + 1 ), '' );
+                var im = document.createElement( 'img' );
+                im.src = it.thumb || it.full;
+                im.alt = '';
+                t.appendChild( im );
+                t.addEventListener( 'click', function () { vGo( j ); } );
+                vGrid.appendChild( t );
+            } );
+            lastFocus = document.activeElement;
+            viewer.hidden = false;
+            document.documentElement.classList.add( 'j5-gal-open' );
+            vGo( i );
+            viewer.querySelector( '.j5-gal-vclose' ).focus();
+        }
+        function closeViewer() {
+            if ( ! viewer ) { return; }
+            viewer.hidden = true;
+            document.documentElement.classList.remove( 'j5-gal-open' );
+            go( vIdx );                       /* the main picture follows what they looked at */
+            if ( lastFocus && lastFocus.focus ) { lastFocus.focus(); }
+        }
+
+        window.J5Gallery = {
+            setReticle: function ( r, focus ) {
+                var wasShowing = !! reticle && idx === 0;
+                var had = !! reticle;
+                reticle = { full: r.full, thumb: r.thumb || r.full, alt: r.alt || '' };
+                if ( focus || wasShowing ) { idx = 0; } else if ( ! had && idx >= 0 ) { idx += 1; }
+                render();
+            },
+            clearReticle: function () {
+                if ( ! reticle ) { return; }
+                var wasShowing = idx === 0;
+                reticle = null;
+                idx = wasShowing ? 0 : Math.max( idx - 1, 0 );
+                render();
+            },
+            isReticleShowing: function () { return !! reticle && idx === 0; },
+            showSrc: function ( src, alt ) {
+                if ( ! src || ( reticle && idx === 0 ) ) { return; }
+                var list = items();
+                for ( var i = 0; i < list.length; i++ ) { if ( list[ i ].full === src ) { idx = i; render(); return; } }
+                idx = -1;
+                mainImg.src = src;
+                if ( alt ) { mainImg.alt = alt; }
+                render();
+            }
+        };
+        render();
+    } )();
 
     /* ============ 5. PRODUCT TABS ============ */
     $$( '.j5-tab-btn' ).forEach( function( btn ) {
@@ -800,6 +1013,12 @@
 				return;
 			}
 			var newSrc = variation.image.src;
+			// J5-GALLERY-2: the gallery decides (keeps the picked reticle on top, moves the
+			// thumbnail highlight and counter with the photo).
+			if ( window.J5Gallery ) {
+				window.J5Gallery.showSrc( newSrc, variation.image.alt || '' );
+				return;
+			}
 			// Only update if different — avoids unnecessary re-render
 			// and layout shift when the same variation is re-selected.
 			if ( newSrc && newSrc !== $img.attr( 'src' ) ) {
@@ -1146,11 +1365,6 @@
      * picture (instructional when it exists, same picture as the tab's featured one) and
      * an extra first thumbnail in the gallery. The optic's own photos stay one tap away.
      * Overrides Addendum 2 rule 8 for the form pick only; the tab itself never touches it. */
-    var mainImg = document.getElementById( 'j5-gallery-main-img' );
-    var gallery = mainImg ? mainImg.closest( '.j5-product-gallery' ) : null;
-    var rtThumb = null;
-    var mainOwned = false; /* true while the main picture is showing the picked reticle */
-
     function formColorKey() {
         if ( ! rt ) { return ''; }
         var c = null;
@@ -1159,75 +1373,16 @@
         return k === rt.def ? '' : k;
     }
 
-    function showMainReticle( it ) {
-        if ( ! mainImg || ! gallery || ! it ) { return; }
+    /* The gallery itself (section 4, window.J5Gallery) owns the thumbnails and viewer. */
+    function showMainReticle( it, focus ) {
+        if ( ! window.J5Gallery || ! it ) { return; }
         var key = formColorKey();
         var big = featPic( it, key ).u;
         if ( ! big ) { return; }
-        var small = cardPic( it, key ) || big;
-        var thumbs = gallery.querySelector( '.j5-gallery-thumbs' );
-        if ( ! thumbs ) {
-            /* One-photo product: no thumbnail row yet. Add one with the photo, so the
-             * customer can still get back to it. */
-            thumbs = el( 'div', 'j5-gallery-thumbs' );
-            var photo = el( 'button', 'j5-gallery-thumb' );
-            photo.type = 'button';
-            photo.setAttribute( 'data-full', mainImg.getAttribute( 'src' ) );
-            var pimg = document.createElement( 'img' );
-            pimg.src = mainImg.getAttribute( 'src' );
-            pimg.alt = mainImg.alt || '';
-            photo.appendChild( pimg );
-            photo.addEventListener( 'click', function () {
-                mainImg.src = photo.getAttribute( 'data-full' );
-                Array.prototype.forEach.call( gallery.querySelectorAll( '.j5-gallery-thumb' ), function ( t ) { t.classList.remove( 'active' ); } );
-                photo.classList.add( 'active' );
-            } );
-            thumbs.appendChild( photo );
-            gallery.appendChild( thumbs );
-        }
-        if ( ! rtThumb ) {
-            rtThumb = el( 'button', 'j5-gallery-thumb j5-gallery-thumb--reticle' );
-            rtThumb.type = 'button';
-            rtThumb.appendChild( document.createElement( 'img' ) );
-            rtThumb.addEventListener( 'click', function () {
-                var u = rtThumb.getAttribute( 'data-full' );
-                if ( u ) { mainImg.src = u; mainImg.alt = rtThumb.getAttribute( 'data-alt' ) || ''; }
-                Array.prototype.forEach.call( gallery.querySelectorAll( '.j5-gallery-thumb' ), function ( t ) { t.classList.remove( 'active' ); } );
-                rtThumb.classList.add( 'active' );
-                mainOwned = true;
-            } );
-            /* A tap on one of the optic's own photos hands the main picture back. */
-            gallery.addEventListener( 'click', function ( e ) {
-                var t = e.target.closest ? e.target.closest( '.j5-gallery-thumb' ) : null;
-                if ( t && t !== rtThumb ) { mainOwned = false; }
-            } );
-        }
-        if ( rtThumb.parentNode !== thumbs ) { thumbs.insertBefore( rtThumb, thumbs.firstChild ); }
-        rtThumb.setAttribute( 'data-full', big );
-        rtThumb.setAttribute( 'data-alt', it.name + ' reticle' );
-        rtThumb.setAttribute( 'aria-label', it.name + ' reticle' );
-        rtThumb.querySelector( 'img' ).src = small;
-        rtThumb.querySelector( 'img' ).alt = it.name + ' reticle';
-        mainImg.src = big;
-        mainImg.alt = it.name + ' reticle';
-        Array.prototype.forEach.call( gallery.querySelectorAll( '.j5-gallery-thumb' ), function ( t ) { t.classList.remove( 'active' ); } );
-        rtThumb.classList.add( 'active' );
-        mainOwned = true;
+        window.J5Gallery.setReticle( { full: big, thumb: cardPic( it, key ) || big, alt: it.name + ' reticle' }, focus );
     }
-
     function dropMainReticle() {
-        if ( ! rtThumb ) { return; }
-        var showing = mainOwned;
-        rtThumb.remove();
-        rtThumb = null;
-        mainOwned = false;
-        if ( showing && gallery ) {
-            var first = gallery.querySelector( '.j5-gallery-thumb' );
-            if ( first && first.getAttribute( 'data-full' ) ) {
-                mainImg.src = first.getAttribute( 'data-full' );
-                first.classList.add( 'active' );
-            }
-        }
+        if ( window.J5Gallery ) { window.J5Gallery.clearReticle(); }
     }
 
     /* Rule 3.5: the reticle picked on the form is featured. A new color pick on the
@@ -1263,21 +1418,11 @@
         var isChoice = !! sel && ! sel.hasAttribute( 'data-j5-single' );
         if ( picked === null || ! isChoice ) {
             dropMainReticle();
-        } else if ( pickChanged || ( colorChanged && mainOwned ) ) {
-            showMainReticle( rt.items[ picked ] );
+        } else if ( pickChanged ) {
+            showMainReticle( rt.items[ picked ], true );
+        } else if ( colorChanged ) {
+            showMainReticle( rt.items[ picked ], false );   /* new color pictures, same place */
         }
-    }
-
-    /* J5-VARIATION-IMAGE-PATCH-1 puts the variation's photo in the main picture on
-     * found_variation, right after a reticle pick. Put the reticle back on top of it. */
-    if ( form && window.jQuery ) {
-        window.jQuery( form ).on( 'found_variation', function () {
-            setTimeout( function () {
-                if ( mainOwned && rtThumb && mainImg.getAttribute( 'src' ) !== rtThumb.getAttribute( 'data-full' ) ) {
-                    mainImg.src = rtThumb.getAttribute( 'data-full' );
-                }
-            }, 0 );
-        } );
     }
 
     if ( form ) {
