@@ -1256,7 +1256,12 @@
             changed = true;
         }
         if ( changed ) { render(); }
-        if ( picked === null ) {
+        /* Only a real choice moves the main picture. A product with one reticle carries it
+         * as a hidden, pre-selected select (J5-VAR-SINGLE-1); that must not replace the
+         * optic's photo on page load. */
+        var sel = ( picked !== null && form ) ? form.querySelector( 'select[name="' + rt.items[ picked ].field + '"]' ) : null;
+        var isChoice = !! sel && ! sel.hasAttribute( 'data-j5-single' );
+        if ( picked === null || ! isChoice ) {
             dropMainReticle();
         } else if ( pickChanged || ( colorChanged && mainOwned ) ) {
             showMainReticle( rt.items[ picked ] );
