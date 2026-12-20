@@ -1907,7 +1907,7 @@ body.j5-rich-cat .j5-shop-title {
 .j5-rt-segbtn:hover { border-color: var(--j5-gold); color: var(--j5-ink); }
 .j5-rt-segbtn.active { background: var(--j5-gold); border-color: var(--j5-gold); color: #0a0b0d; }
 .j5-rt-segbtn:focus-visible, .j5-rt-card:focus-visible { outline: 2px solid var(--j5-gold); outline-offset: 2px; }
-.j5-rt-feature { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 28px; align-items: start; scroll-margin-top: 90px; }
+.j5-rt-feature { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 28px; align-items: start; scroll-margin-top: 90px; }
 .j5-rt-fimg, .j5-rt-cimg { display: flex; align-items: center; justify-content: center; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 4px; background: var(--j5-bone); }
 .j5-rt-fimg img, .j5-rt-cimg img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .j5-rt-fname { margin: 0 0 10px; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 32px; line-height: 1.05; letter-spacing: 0.04em; color: var(--j5-ink); }

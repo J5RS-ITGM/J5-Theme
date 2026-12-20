@@ -602,6 +602,7 @@ function j5_sw_reticle_items( $product ) {
 				'ins'   => $sw ? $sw['instructional_url'] : '',
 				'icimg' => $sw ? (object) $sw['instructional_color_images'] : (object) array(),
 				'note'  => $sw ? $sw['instructional_note'] : '',
+				'ovr'   => $sw && ! empty( $sw['overridden'] ), // per product override: same picture for every color
 			);
 			if ( '' === $it['img'] && '' === $it['ins'] && ! (array) $it['cimg'] && ! (array) $it['icimg'] ) continue; // rule 3.2
 			$items[] = $it;
@@ -625,11 +626,27 @@ function j5_sw_reticle_tab_panel( $product ) {
 	$pc   = j5_sw_product_color( $product );
 	$opts = array();
 	if ( $pc ) {
-		foreach ( $pc['opts'] as $o ) { $opts[] = array( 'slug' => $o['slug'], 'key' => $o['key'], 'label' => $o['label'] ); }
+		foreach ( $pc['opts'] as $o ) {
+			$hex    = j5_sw_color_hex( $o['key'] );
+			$opts[] = array( 'slug' => $o['slug'], 'key' => $o['key'], 'label' => $o['label'], 'turn' => j5_sw_hue_turn( $hex ) );
+		}
+	} elseif ( j5_sw_has_color_rows( $product ) ) {
+		// Reticle color is off in DP: still offer the toggle; the tab recolors the main drawing.
+		foreach ( $product->get_attributes() as $attr ) {
+			if ( ! $attr instanceof WC_Product_Attribute || ! $attr->get_variation() || ! j5_sw_is_color_attr( $attr->get_name() ) ) continue;
+			$cfa = j5_sw_feed_attr( $attr->get_name() );
+			$terms = $attr->is_taxonomy() ? wc_get_product_terms( $product->get_id(), $attr->get_name(), array( 'fields' => 'all' ) ) : array();
+			$pairs = $terms ? array_combine( wp_list_pluck( $terms, 'slug' ), wp_list_pluck( $terms, 'name' ) ) : array_combine( $attr->get_options(), $attr->get_options() );
+			foreach ( $pairs as $slug => $label ) {
+				$key    = $cfa ? j5_sw_color_key( $cfa, $label ) : '';
+				$opts[] = array( 'slug' => (string) $slug, 'key' => $key, 'label' => $label, 'turn' => j5_sw_hue_turn( j5_sw_color_hex( $key ) ) );
+			}
+			$pc = array( 'def' => j5_sw_rc()['default'], 'field' => 'attribute_' . sanitize_title( $attr->get_name() ), 'fixed' => '' );
+			break;
+		}
 	}
-	// Illumination toggle: the product is sold in more than one color and some reticle has color pictures.
-	$has_color_pics = false;
-	foreach ( $items as $it ) { if ( (array) $it['cimg'] || (array) $it['icimg'] ) { $has_color_pics = true; break; } }
+	// Illumination toggle: the product is sold in more than one reticle color.
+	$has_color_pics = true;
 	$cfg = array(
 		'items'  => $items,
 		'def'    => $pc ? $pc['def'] : j5_sw_rc()['default'],
@@ -689,6 +706,7 @@ function j5_sw_reticle_tab_panel( $product ) {
  */
 function j5_sw_render_shared_reticle( $product ) {
 	if ( ! $product instanceof WC_Product ) return;
+	if ( j5_sw_has_color_rows( $product ) ) return; // the Reticle Color rows already show it (Dec 20)
 	$rs = j5_sw_rs();
 	$rc = j5_sw_rc();
 	$codes = array_merge( $rs['attributes'], $rc['attributes'] );
@@ -766,6 +784,36 @@ function j5_sw_color_hex( $key, $sw = null ) {
 	return isset( $map[ $key ] ) ? $map[ $key ] : '#8a8f94';
 }
 
+/**
+ * CSS hue-rotate (degrees) that turns the red main drawing into $hex. Used only when DP
+ * has no drawing in that color, so the row and the tab still show the reticle at its
+ * true size instead of a plain dot (J5-RT-TINT).
+ */
+function j5_sw_hue_turn( $hex ) {
+	$hex = ltrim( (string) $hex, '#' );
+	if ( 3 === strlen( $hex ) ) { $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2]; }
+	if ( 6 !== strlen( $hex ) ) return 0;
+	$r = hexdec( substr( $hex, 0, 2 ) ) / 255; $g = hexdec( substr( $hex, 2, 2 ) ) / 255; $b = hexdec( substr( $hex, 4, 2 ) ) / 255;
+	$max = max( $r, $g, $b ); $min = min( $r, $g, $b ); $d = $max - $min;
+	if ( 0.0 == $d ) return 0;
+	if ( $max === $r ) { $h = 60 * fmod( ( $g - $b ) / $d, 6 ); }
+	elseif ( $max === $g ) { $h = 60 * ( ( $b - $r ) / $d + 2 ); }
+	else { $h = 60 * ( ( $r - $g ) / $d + 4 ); }
+	$from = 358; // DP's red #F01519
+	return (int) round( fmod( $h - $from + 720, 360 ) );
+}
+
+/** Does this product show its Reticle Color selector as reticle rows? */
+function j5_sw_has_color_rows( $product ) {
+	if ( ! $product instanceof WC_Product || ! $product->is_type( 'variable' ) || ! j5_sw_reticle_items( $product ) ) return false;
+	foreach ( $product->get_attributes() as $attr ) {
+		if ( ! $attr instanceof WC_Product_Attribute || ! $attr->get_variation() ) continue;
+		if ( count( array_filter( array_map( 'strval', $attr->get_options() ), 'strlen' ) ) < 2 ) continue;
+		if ( j5_sw_is_color_attr( $attr->get_name() ) && j5_sw_feed_attr( $attr->get_name() ) ) return true;
+	}
+	return false;
+}
+
 function j5_sw_render_color_list( $plan, $labels, $current_value, $field_name ) {
 	$product = $plan['product'];
 	$items   = j5_sw_reticle_items( $product );
@@ -782,18 +830,26 @@ function j5_sw_render_color_list( $plan, $labels, $current_value, $field_name ) 
 			$cimg = (array) $it['cimg']; // empty when reticle color is off, so only the default color gets a picture
 			$pic  = ( '' === $key || $key === $rc['default'] ) ? $it['img'] : ( isset( $cimg[ $key ] ) ? $cimg[ $key ] : '' );
 		}
-		$sw  = isset( $plan['options'][ $value ] ) ? $plan['options'][ $value ] : null;
-		$hex = j5_sw_color_hex( $key, $sw );
+		$sw   = isset( $plan['options'][ $value ] ) ? $plan['options'][ $value ] : null;
+		$hex  = j5_sw_color_hex( $key, $sw );
+		$turn = j5_sw_hue_turn( $hex );
+		$tint = '';
+		if ( '' === $pic && $it && '' !== $it['img'] && empty( $it['ovr'] ) ) { // no drawing in this color: recolor the main one
+			$pic  = $it['img'];
+			$tint = ' style="filter:hue-rotate(' . (int) $turn . 'deg)"';
+		}
 		printf(
-			'<button type="button" class="j5-variant-pill j5-sw-row%1$s%2$s" data-value="%3$s" data-j5-label="%4$s" data-j5-ckey="%5$s">'
-			. '<span class="j5-sw-img"><img src="%6$s" alt="" width="56" height="56" loading="lazy" decoding="async"%7$s><span class="j5-sw-cdot" style="background:%8$s"%9$s></span></span>'
-			. '<span class="j5-sw-name">%10$s</span><span class="j5-sw-status"></span></button>',
+			'<button type="button" class="j5-variant-pill j5-sw-row%1$s%2$s" data-value="%3$s" data-j5-label="%4$s" data-j5-ckey="%5$s" data-j5-turn="%6$d">'
+			. '<span class="j5-sw-img"><img src="%7$s" alt="" width="56" height="56" loading="lazy" decoding="async"%8$s%9$s><span class="j5-sw-cdot" style="background:%10$s"%11$s></span></span>'
+			. '<span class="j5-sw-name">%12$s</span><span class="j5-sw-status"></span></button>',
 			esc_attr( $active ),
 			'' === $pic ? ' j5-sw-dotonly' : '',
 			esc_attr( $value ),
 			esc_attr( $label ),
 			esc_attr( $key ),
+			$turn,
 			esc_url( $pic ),
+			$tint,
 			'' === $pic ? ' hidden' : '',
 			esc_attr( $hex ),
 			'' === $pic ? '' : ' hidden',

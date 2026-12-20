@@ -1281,11 +1281,14 @@
 
     function pick( map, key ) { return ( key && map && map[ key ] ) ? map[ key ] : ''; }
     /* Featured picture, rule 3.2 and 3.4: instructional color, color swatch, instructional, swatch. */
+    function turnFor( key ) { var o = key ? optBy( 'key', key ) : null; return o && o.turn ? 'hue-rotate(' + o.turn + 'deg)' : ''; }
     function featPic( it, key ) {
         var u = pick( it.icimg, key );
         if ( u ) { return { u: u, ins: true }; }
         u = pick( it.cimg, key );
         if ( u ) { return { u: u, ins: false }; }
+        /* J5-RT-TINT: no drawing in this color -> recolor the plain main drawing. */
+        if ( key && it.img ) { return { u: it.img, ins: false, f: it.ovr ? '' : turnFor( key ) }; }
         if ( it.ins ) { return { u: it.ins, ins: true }; }
         if ( it.img ) { return { u: it.img, ins: false }; }
         /* Nothing in this color and no main picture: show another color rather than a blank box. */
@@ -1309,7 +1312,7 @@
     }
     function dotKey( key ) { return ( key || rt.def || 'red' ).toLowerCase().replace( /[^a-z0-9-]/g, '' ); }
 
-    function setImg( box, url, alt ) {
+    function setImg( box, url, alt, filter ) {
         var img = box.querySelector( 'img' );
         if ( ! url ) { if ( img ) { img.remove(); } return; }
         if ( ! img ) {
@@ -1319,6 +1322,7 @@
         }
         if ( img.getAttribute( 'src' ) !== url ) { img.setAttribute( 'src', url ); }
         img.alt = alt || '';
+        img.style.filter = filter || '';
     }
 
     function render() {
@@ -1329,7 +1333,7 @@
 
         /* Featured */
         var p = featPic( it, key );
-        setImg( rtEl.querySelector( '.j5-rt-fimg' ), p.u, it.name );
+        setImg( rtEl.querySelector( '.j5-rt-fimg' ), p.u, it.name, p.f );
         rtEl.querySelector( '.j5-rt-fname' ).textContent = it.name;
         var note = rtEl.querySelector( '.j5-rt-note' );
         note.textContent = it.note || '';
@@ -1379,7 +1383,8 @@
             b.setAttribute( 'aria-pressed', i === state.feat ? 'true' : 'false' );
             b.setAttribute( 'data-i', String( i ) );
             var box = el( 'span', 'j5-rt-cimg' );
-            setImg( box, cardPic( x, key ), '' );
+            var cp = cardPic( x, key );
+            setImg( box, cp, '', ( key && ! x.ovr && cp === x.img && ! pick( x.cimg, key ) ) ? turnFor( key ) : '' );
             b.appendChild( box );
             b.appendChild( el( 'span', 'j5-rt-cname', x.name ) );
             if ( rt.toggle && c.label ) {
@@ -1468,10 +1473,14 @@
         Array.prototype.forEach.call( rows, function ( row ) {
             var key = row.getAttribute( 'data-j5-ckey' ) || '';
             var url = ( ! key || key === rt.def ) ? it.img : ( ( it.cimg && it.cimg[ key ] ) || '' );
+            var turn = '';
+            if ( ! url && it.img && it.ovr ) { url = it.img; }
+            if ( ! url && it.img ) { url = it.img; turn = 'hue-rotate(' + ( parseInt( row.getAttribute( 'data-j5-turn' ), 10 ) || 0 ) + 'deg)'; } /* J5-RT-TINT */
             var img = row.querySelector( '.j5-sw-img img' );
             var dot = row.querySelector( '.j5-sw-cdot' );
             if ( img ) {
                 if ( url && img.getAttribute( 'src' ) !== url ) { img.setAttribute( 'src', url ); }
+                img.style.filter = turn;
                 img.hidden = ! url;
             }
             if ( dot ) { dot.hidden = !! url; }
