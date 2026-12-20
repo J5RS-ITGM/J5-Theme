@@ -1454,9 +1454,35 @@
 
     /* Rule 3.5: the reticle picked on the form is featured. A new color pick on the
      * form resets the tab's toggle to it. */
+    /* J5-RT-COLORLIST: each Reticle Color row shows the current reticle in that color
+     * (the picked reticle, else the shared or first one). No picture -> color dot. */
+    function syncColorRows() {
+        if ( ! form || ! rt || ! rt.items || ! rt.items.length ) { return; }
+        var rows = form.querySelectorAll( '.j5-sw--colorlist .j5-sw-row[data-j5-ckey]' );
+        if ( ! rows.length ) { return; }
+        var it = rt.items[ 0 ];
+        for ( var i = 0; i < rt.items.length; i++ ) {
+            var x = rt.items[ i ];
+            if ( x.field && fieldValue( x.field ) === x.value ) { it = x; break; }
+        }
+        Array.prototype.forEach.call( rows, function ( row ) {
+            var key = row.getAttribute( 'data-j5-ckey' ) || '';
+            var url = ( ! key || key === rt.def ) ? it.img : ( ( it.cimg && it.cimg[ key ] ) || '' );
+            var img = row.querySelector( '.j5-sw-img img' );
+            var dot = row.querySelector( '.j5-sw-cdot' );
+            if ( img ) {
+                if ( url && img.getAttribute( 'src' ) !== url ) { img.setAttribute( 'src', url ); }
+                img.hidden = ! url;
+            }
+            if ( dot ) { dot.hidden = !! url; }
+            row.classList.toggle( 'j5-sw-dotonly', ! url );
+        } );
+    }
+
     function syncFromForm() {
         swapSwatches();
         syncRowStatus();
+        syncColorRows();
         if ( ! rt || ! rtEl || ! rt.items || ! rt.items.length ) { return; }
         var picked = null;
         for ( var i = 0; i < rt.items.length; i++ ) {

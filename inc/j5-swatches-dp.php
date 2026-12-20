@@ -272,10 +272,14 @@ function j5_sw_group( $product, $attribute_name, $labels ) {
 		$out[ $value ] = $sw;
 	}
 	return array(
-		'display' => $display,
-		'options' => $out,
+		'display'   => $display,
+		'options'   => $out,
 		// J5-RT: reticle attributes with picture swatches show as a vertical list (thumbnail + name).
-		'list'    => 'image' === $display && j5_sw_is_reticle_attr( $attribute_name ),
+		'list'      => 'image' === $display && j5_sw_is_reticle_attr( $attribute_name ),
+		// J5-RT-COLORLIST: Reticle Color / Illumination rows, each with the optic's reticle drawn in that color.
+		'colorlist' => j5_sw_is_color_attr( $attribute_name ) && j5_sw_reticle_items( $product ),
+		'product'   => $product,
+		'feed_attr' => $fa,
 	);
 }
 
@@ -324,6 +328,10 @@ function j5_sw_chip_style( $colors ) {
  */
 function j5_sw_render_options( $plan, $labels, $current_value, $field_name ) {
 	$kind = $plan['display'];
+	if ( ! empty( $plan['colorlist'] ) ) {
+		j5_sw_render_color_list( $plan, $labels, $current_value, $field_name );
+		return;
+	}
 	if ( ! empty( $plan['list'] ) ) {
 		j5_sw_render_list( $plan, $labels, $current_value, $field_name );
 		return;
@@ -737,4 +745,60 @@ function j5_sw_render_shared_reticle( $product ) {
 function j5_sw_reticle_main_mode() {
 	$m = (string) apply_filters( 'j5_reticle_main_mode', get_option( 'j5_reticle_main_mode', 'inset' ) );
 	return in_array( $m, array( 'inset', 'replace', 'off' ), true ) ? $m : 'inset';
+}
+
+/* ---- Reticle color as rows (J5-RT-COLORLIST, 2026-12-19) ---------------------------
+ * A Reticle Color / Illumination selector (reticle_color.color_attributes) on a product
+ * that has a reticle shows as the same vertical rows as the reticle list. Each row's
+ * thumbnail is the product's reticle drawn in that color (color_images[key], or
+ * image_url for the default color). With no picture for a color the row shows a color
+ * dot instead. j5-shop.js keeps the thumbnails on the picked reticle (section 11).
+ */
+function j5_sw_is_color_attr( $attribute_name ) {
+	$rc = j5_sw_rc();
+	return $rc['color_attributes'] && j5_sw_codes_match( $rc['color_attributes'], $attribute_name );
+}
+
+/** Dot color for a color key when there is no picture. */
+function j5_sw_color_hex( $key, $sw = null ) {
+	if ( $sw && ! empty( $sw['colors'][0] ) ) return $sw['colors'][0];
+	$map = array( 'red' => '#d8343a', 'green' => '#2e9e4f', 'gold' => '#d9a441', 'amber' => '#d9a441', 'blue' => '#3b82f6', 'white' => '#eceae2', 'orange' => '#f08a24' );
+	return isset( $map[ $key ] ) ? $map[ $key ] : '#8a8f94';
+}
+
+function j5_sw_render_color_list( $plan, $labels, $current_value, $field_name ) {
+	$product = $plan['product'];
+	$items   = j5_sw_reticle_items( $product );
+	$it      = $items ? $items[0] : null; // the shared reticle, or the first one until a reticle is picked
+	$rc      = j5_sw_rc();
+	$color_fa = $plan['feed_attr']; // this color attribute's feed entry (keys = its value codes)
+	printf( '<div class="j5-variant-pills j5-sw j5-sw--image j5-sw--list j5-sw--colorlist" data-attribute="%s">', esc_attr( $field_name ) );
+	foreach ( $labels as $value => $label ) {
+		$label  = wp_specialchars_decode( $label, ENT_QUOTES );
+		$active = sanitize_title( $current_value ) === sanitize_title( $value ) ? ' active' : '';
+		$key    = $color_fa ? j5_sw_color_key( $color_fa, $label ) : '';
+		$pic    = '';
+		if ( $it ) {
+			$cimg = (array) $it['cimg']; // empty when reticle color is off, so only the default color gets a picture
+			$pic  = ( '' === $key || $key === $rc['default'] ) ? $it['img'] : ( isset( $cimg[ $key ] ) ? $cimg[ $key ] : '' );
+		}
+		$sw  = isset( $plan['options'][ $value ] ) ? $plan['options'][ $value ] : null;
+		$hex = j5_sw_color_hex( $key, $sw );
+		printf(
+			'<button type="button" class="j5-variant-pill j5-sw-row%1$s%2$s" data-value="%3$s" data-j5-label="%4$s" data-j5-ckey="%5$s">'
+			. '<span class="j5-sw-img"><img src="%6$s" alt="" width="56" height="56" loading="lazy" decoding="async"%7$s><span class="j5-sw-cdot" style="background:%8$s"%9$s></span></span>'
+			. '<span class="j5-sw-name">%10$s</span><span class="j5-sw-status"></span></button>',
+			esc_attr( $active ),
+			'' === $pic ? ' j5-sw-dotonly' : '',
+			esc_attr( $value ),
+			esc_attr( $label ),
+			esc_attr( $key ),
+			esc_url( $pic ),
+			'' === $pic ? ' hidden' : '',
+			esc_attr( $hex ),
+			'' === $pic ? '' : ' hidden',
+			esc_html( $label )
+		);
+	}
+	echo '</div>';
 }
