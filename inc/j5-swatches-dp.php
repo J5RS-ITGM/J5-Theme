@@ -347,7 +347,7 @@ function j5_sw_render_options( $plan, $labels, $current_value, $field_name ) {
 			continue;
 		}
 		if ( '' !== $sw['image_url'] ) {
-			$inner = '<span class="j5-sw-img"><img src="' . esc_url( $sw['image_url'] ) . '" alt="" width="56" height="56" loading="lazy" decoding="async"></span>';
+			$inner = '<span class="j5-sw-img"><img src="' . esc_url( $sw['image_url'] ) . '" alt="' . esc_attr( j5_sw_alt( isset( $plan['product'] ) ? $plan['product'] : null, $label ) ) . '" width="56" height="56" loading="lazy" decoding="async"></span>';
 			$cls   = 'j5-sw-opt j5-sw-opt--image';
 		} else {
 			$inner = '<span class="j5-sw-chip" style="' . esc_attr( j5_sw_chip_style( $sw['colors'] ) ) . '"></span>';
@@ -537,7 +537,7 @@ function j5_sw_render_list( $plan, $labels, $current_value, $field_name ) {
 		$img    = $sw ? $sw['image_url'] : '';
 		$noimg  = ( '' === $img ) ? ' j5-sw-noimg' : '';
 		$thumb  = ( $sw && ( '' !== $img || ! empty( $sw['color_images'] ) ) )
-			? '<span class="j5-sw-img"><img src="' . esc_url( $img ) . '" alt="" width="56" height="56" loading="lazy" decoding="async"></span>'
+			? '<span class="j5-sw-img"><img src="' . esc_url( $img ) . '" alt="' . esc_attr( j5_sw_alt( isset( $plan['product'] ) ? $plan['product'] : null, $label ) ) . '" width="56" height="56" loading="lazy" decoding="async"></span>'
 			: '';
 		printf(
 			'<button type="button" class="j5-variant-pill j5-sw-row%1$s%2$s" data-value="%3$s" data-j5-label="%4$s"%5$s>%6$s<span class="j5-sw-name">%7$s</span><span class="j5-sw-status"></span></button>',
@@ -684,7 +684,7 @@ function j5_sw_reticle_tab_panel( $product ) {
 				<div class="j5-rt-grid">
 					<?php foreach ( $items as $i => $it ) : $cimg = '' !== $it['img'] ? $it['img'] : $it['ins']; ?>
 					<button type="button" class="j5-rt-card<?php echo 0 === $i ? ' j5-rt-card--on' : ''; ?>" data-i="<?php echo (int) $i; ?>" aria-pressed="<?php echo 0 === $i ? 'true' : 'false'; ?>">
-						<span class="j5-rt-cimg"><?php if ( '' !== $cimg ) : ?><img src="<?php echo esc_url( $cimg ); ?>" alt="" width="600" height="600" loading="lazy" decoding="async"><?php endif; ?></span>
+						<span class="j5-rt-cimg"><?php if ( '' !== $cimg ) : ?><img src="<?php echo esc_url( $cimg ); ?>" alt="<?php echo esc_attr( j5_sw_alt( $product, $it['name'] ) ); ?>" width="600" height="600" loading="lazy" decoding="async"><?php endif; ?></span>
 						<span class="j5-rt-cname"><?php echo esc_html( $it['name'] ); ?></span>
 						<span class="j5-rt-cfoot" hidden></span>
 					</button>
@@ -735,7 +735,7 @@ function j5_sw_render_shared_reticle( $product ) {
 		$cattr = ( $pc && '' !== $pc['field'] ) ? j5_sw_color_attrs( $sw ) : '';
 		$noimg = ( '' === $img ) ? ' j5-sw-noimg' : '';
 		$thumb = ( '' !== $img || '' !== $cattr )
-			? '<span class="j5-sw-img"><img src="' . esc_url( $img ) . '" alt="" width="56" height="56" loading="lazy" decoding="async"></span>'
+			? '<span class="j5-sw-img"><img src="' . esc_url( $img ) . '" alt="' . esc_attr( j5_sw_alt( $product, $label ) ) . '" width="56" height="56" loading="lazy" decoding="async"></span>'
 			: '';
 		$fv    = j5_sw_feed_value( $fa, $label );
 		$shown = ( $fv && ! empty( $fv['store_label'] ) ) ? (string) $fv['store_label'] : $label;
@@ -840,7 +840,7 @@ function j5_sw_render_color_list( $plan, $labels, $current_value, $field_name ) 
 		}
 		printf(
 			'<button type="button" class="j5-variant-pill j5-sw-row%1$s%2$s" data-value="%3$s" data-j5-label="%4$s" data-j5-ckey="%5$s" data-j5-turn="%6$d">'
-			. '<span class="j5-sw-img"><img src="%7$s" alt="" width="56" height="56" loading="lazy" decoding="async"%8$s%9$s><span class="j5-sw-cdot" style="background:%10$s"%11$s></span></span>'
+			. '<span class="j5-sw-img"><img src="%7$s" alt="%13$s" width="56" height="56" loading="lazy" decoding="async"%8$s%9$s><span class="j5-sw-cdot" style="background:%10$s"%11$s></span></span>'
 			. '<span class="j5-sw-name">%12$s</span><span class="j5-sw-status"></span></button>',
 			esc_attr( $active ),
 			'' === $pic ? ' j5-sw-dotonly' : '',
@@ -853,8 +853,25 @@ function j5_sw_render_color_list( $plan, $labels, $current_value, $field_name ) 
 			'' === $pic ? ' hidden' : '',
 			esc_attr( $hex ),
 			'' === $pic ? '' : ' hidden',
-			esc_html( $label )
+			esc_html( $label ),
+			esc_attr( j5_sw_alt( $product, $label, 'color' ) )
 		);
 	}
 	echo '</div>';
+}
+
+/**
+ * Alt text for reticle and illumination pictures: "EOTech EXPS3 68 MOA Ring with 1 MOA Dot reticle".
+ * The product name is left out when the label already starts with it. J5-RT-ALT
+ */
+function j5_sw_alt( $product, $label, $kind = 'reticle' ) {
+	$label = trim( wp_strip_all_tags( wp_specialchars_decode( (string) $label, ENT_QUOTES ) ) );
+	$name  = ( $product instanceof WC_Product ) ? trim( wp_strip_all_tags( $product->get_name() ) ) : '';
+	$tail  = 'color' === $kind ? 'reticle illumination' : 'reticle';
+	if ( false !== stripos( $label, 'reticle' ) && 'reticle' === $kind ) $tail = '';
+	$parts = array();
+	if ( '' !== $name && 0 !== stripos( $label, $name ) ) $parts[] = $name;
+	$parts[] = $label;
+	if ( '' !== $tail ) $parts[] = $tail;
+	return implode( ' ', $parts );
 }

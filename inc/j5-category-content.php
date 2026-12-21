@@ -127,7 +127,9 @@ function j5_render_category_intro( $fallback = '' ) {
 		? $desc                                   // term_description() is already HTML/wpautop'd
 		: wpautop( wp_kses_post( $fallback ) );
 
-	if ( '' === trim( (string) $body ) ) {
+	$body = j5_cat_strip_shortcodes( $body ); // J5-CAT-SHORTCODE: the hero intro is text only
+
+	if ( '' === trim( wp_strip_all_tags( (string) $body ) ) ) {
 		return; // nothing to show and no fallback
 	}
 
@@ -154,7 +156,7 @@ function j5_render_category_guide() {
 		return;
 	}
 
-	$body = wpautop( wp_kses_post( $raw ) );
+	$body = j5_cat_strip_shortcodes( do_shortcode( wpautop( wp_kses_post( $raw ) ) ) ); // J5-CAT-SHORTCODE: working shortcodes run, dead ones are removed
 	?>
 	<section class="j5-cat-guide">
 		<div class="j5-container j5-cat-guide-inner">
@@ -163,4 +165,18 @@ function j5_render_category_guide() {
 		</div>
 	</section>
 	<?php
+}
+
+/**
+ * Remove shortcode tags from category text so they never print as raw text,
+ * e.g. [product_table id="87830"] left behind by a plugin that is no longer
+ * active. Registered shortcodes go through strip_shortcodes(); unregistered
+ * ones are matched by shape: a lowercase tag name with an underscore or
+ * attributes, so plain bracket text like "[NIJ 0101.06]" is left alone.
+ * Paragraphs left empty are dropped. J5-CAT-SHORTCODE
+ */
+function j5_cat_strip_shortcodes( $html ) {
+	$html = strip_shortcodes( (string) $html );
+	$html = preg_replace( '~\[/?[a-z][a-z0-9-]*_[a-z0-9_-]*(?:\s[^\]]*)?\]|\[[a-z][a-z0-9_-]*\s+[a-z_-]+=[^\]]*\]|\[/[a-z][a-z0-9_-]*\]~', '', $html );
+	return preg_replace( '~<p>(?:\s|&nbsp;|<br\s*/?>)*</p>~i', '', $html );
 }

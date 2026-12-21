@@ -277,7 +277,7 @@ if ( $j5_search_term !== '' ) :
                     j5_render_shop_product_card( $product );
 
                     // Inject a promo card every 8th slot on page 1 only
-                    if ( $page === 1 && $i === 7 && count( $products ) > 10 ) : ?>
+                    if ( $page === 1 && $i === 7 && count( $products ) > 10 && ( ! function_exists( 'j5_show_hesco_promo' ) || j5_show_hesco_promo() ) ) : /* J5-FILTER-SCOPE: Hesco promo only where Hesco is sold */ ?>
                         <article class="j5-promo-card">
                             <div>
                                 <div class="j5-promo-label">// FEATURED COLLECTION</div>

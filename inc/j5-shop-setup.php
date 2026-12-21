@@ -193,8 +193,19 @@ function j5_build_product_query_args() {
     // pa_brand / pa_protection-level / pa_cut / pa_size were empty taxonomies;
     // the populated ones are pa_product-brands / pa_threat-level / pa_plate-cut / pa_plate-size.
     $tax_query = array();
+    // Brand: the real Brand taxonomy (product_brand) OR the old pa_product-brands
+    // attribute, so older ?brand= links keep working. J5-FILTER-SCOPE
+    if ( ! empty( $_GET['brand'] ) ) {
+        $brand_slugs = array_map( 'sanitize_title', explode( ',', $_GET['brand'] ) );
+        $brand_or    = array( 'relation' => 'OR' );
+        foreach ( array( j5_filter_brand_tax(), 'pa_product-brands' ) as $btax ) {
+            if ( taxonomy_exists( $btax ) ) {
+                $brand_or[] = array( 'taxonomy' => $btax, 'field' => 'slug', 'terms' => $brand_slugs, 'operator' => 'IN' );
+            }
+        }
+        if ( count( $brand_or ) > 1 ) $tax_query[] = $brand_or;
+    }
     $attr_map  = array(
-        'brand'      => 'pa_product-brands',
         'protection' => 'pa_threat-level',
         'cut'        => 'pa_plate-cut',
         'size'       => 'pa_plate-size',
@@ -279,16 +290,20 @@ function j5_get_active_filters() {
     }
 
     // Attribute chips
-    $attr_map = array(
-        'brand'      => 'pa_brand',
-        'protection' => 'pa_protection-level',
-        'cut'        => 'pa_cut',
-        'size'       => 'pa_size',
+    $attr_map = array( // J5-FILTER-SCOPE: the taxonomies the query actually uses
+        'brand'      => array( j5_filter_brand_tax(), 'pa_product-brands' ),
+        'protection' => array( 'pa_threat-level' ),
+        'cut'        => array( 'pa_plate-cut' ),
+        'size'       => array( 'pa_plate-size' ),
+        'curve'      => array( 'pa_plate-curve' ),
     );
-    foreach ( $attr_map as $param => $tax ) {
-        if ( ! empty( $_GET[ $param ] ) && taxonomy_exists( $tax ) ) {
+    foreach ( $attr_map as $param => $taxes ) {
+        if ( ! empty( $_GET[ $param ] ) ) {
             foreach ( explode( ',', $_GET[ $param ] ) as $slug ) {
-                $term = get_term_by( 'slug', sanitize_key( $slug ), $tax );
+                $term = false;
+                foreach ( $taxes as $tax ) {
+                    if ( taxonomy_exists( $tax ) && ( $term = get_term_by( 'slug', sanitize_title( $slug ), $tax ) ) ) break;
+                }
                 if ( $term ) {
                     $chips[] = array(
                         'label'      => $term->name,
@@ -577,7 +592,7 @@ function j5_render_filter_sidebar() {
         <?php
         j5_render_filter_category();
         if ( ! ( function_exists( 'j5_is_brand_archive' ) && j5_is_brand_archive() ) ) { // brand pages are already one brand. J5-BRANDS
-            j5_render_filter_taxonomy_checkbox( 'brand', 'pa_product-brands', 'Brand' );
+            j5_render_filter_taxonomy_checkbox( 'brand', j5_filter_brand_tax(), 'Brand' ); // J5-FILTER-SCOPE
         }
         j5_render_filter_price();
         j5_render_filter_taxonomy_pill( 'protection', 'pa_threat-level', 'Protection Level' );
@@ -641,8 +656,8 @@ function j5_render_filter_category() {
 
 function j5_render_filter_taxonomy_checkbox( $param, $taxonomy, $label ) {
     if ( ! taxonomy_exists( $taxonomy ) ) return;
-    $terms = get_terms( array( 'taxonomy' => $taxonomy, 'hide_empty' => true ) );
-    if ( empty( $terms ) || is_wp_error( $terms ) ) return;
+    $terms = j5_filter_scoped_terms( $taxonomy ); // J5-FILTER-SCOPE: only values the products on this page have
+    if ( empty( $terms ) ) return;
     ?>
     <div class="j5-filter-group">
         <div class="j5-filter-head"><h4><?php echo esc_html( $label ); ?></h4><span class="toggle">−</span></div>
@@ -664,8 +679,8 @@ function j5_render_filter_taxonomy_checkbox( $param, $taxonomy, $label ) {
 
 function j5_render_filter_taxonomy_pill( $param, $taxonomy, $label ) {
     if ( ! taxonomy_exists( $taxonomy ) ) return;
-    $terms = get_terms( array( 'taxonomy' => $taxonomy, 'hide_empty' => true ) );
-    if ( empty( $terms ) || is_wp_error( $terms ) ) return;
+    $terms = j5_filter_scoped_terms( $taxonomy ); // J5-FILTER-SCOPE: only values the products on this page have
+    if ( empty( $terms ) ) return;
     ?>
     <div class="j5-filter-group">
         <div class="j5-filter-head"><h4><?php echo esc_html( $label ); ?></h4><span class="toggle">−</span></div>
@@ -844,3 +859,77 @@ function j5_apply_per_page( $q ) {
     }
 }
 add_action( 'pre_get_posts', 'j5_apply_per_page' );
+
+
+/* ============================================================================
+ *  J5-FILTER-SCOPE — sidebar filters list only what this page's products have
+ *  (Optics no longer offers Hesco or plate cuts), plus the Hesco promo card
+ *  only where Hesco is sold.
+ * ========================================================================== */
+
+/** The Brand taxonomy: WooCommerce Brands (product_brand), else the old attribute. */
+function j5_filter_brand_tax() {
+    $tax = defined( 'J5_BRAND_TAX' ) ? J5_BRAND_TAX : 'product_brand';
+    return taxonomy_exists( $tax ) ? $tax : 'pa_product-brands';
+}
+
+/**
+ * Product IDs in the current category, tag or brand archive (children included).
+ * null on the main shop, meaning "no limit". Cached for an hour per term.
+ */
+function j5_filter_scope_ids() {
+    static $memo = array();
+    $term = get_queried_object();
+    if ( ! ( $term instanceof WP_Term ) || ! in_array( $term->taxonomy, array( 'product_cat', 'product_tag', j5_filter_brand_tax() ), true ) ) {
+        return null;
+    }
+    if ( isset( $memo[ $term->term_id ] ) ) return $memo[ $term->term_id ];
+    $key = 'j5_fscope_' . (int) get_option( 'j5_fscope_ver', 1 ) . '_' . $term->term_id;
+    $ids = get_transient( $key );
+    if ( ! is_array( $ids ) ) {
+        $ids = get_posts( array(
+            'post_type'      => 'product',
+            'post_status'    => 'publish',
+            'fields'         => 'ids',
+            'posts_per_page' => -1,
+            'no_found_rows'  => true,
+            'tax_query'      => array( array( 'taxonomy' => $term->taxonomy, 'field' => 'term_id', 'terms' => $term->term_id, 'include_children' => true ) ),
+        ) );
+        $ids = array_map( 'intval', $ids );
+        set_transient( $key, $ids, HOUR_IN_SECONDS );
+    }
+    return $memo[ $term->term_id ] = $ids;
+}
+
+/** Terms of $taxonomy that products on this page have. Empty array when none. */
+function j5_filter_scoped_terms( $taxonomy ) {
+    if ( ! taxonomy_exists( $taxonomy ) ) return array();
+    $args = array( 'taxonomy' => $taxonomy, 'hide_empty' => true );
+    $ids  = j5_filter_scope_ids();
+    if ( is_array( $ids ) ) {
+        if ( ! $ids ) return array();
+        $args['object_ids'] = $ids;
+    }
+    $terms = get_terms( $args );
+    return ( is_wp_error( $terms ) || ! $terms ) ? array() : $terms;
+}
+
+/** Show the Hesco promo card? Main shop, or a page whose products include Hesco. */
+function j5_show_hesco_promo() {
+    if ( null === j5_filter_scope_ids() ) return (bool) apply_filters( 'j5_show_hesco_promo', true );
+    $has = false;
+    foreach ( array( j5_filter_brand_tax(), 'pa_product-brands' ) as $tax ) {
+        foreach ( j5_filter_scoped_terms( $tax ) as $t ) {
+            if ( false !== strpos( $t->slug, 'hesco' ) ) { $has = true; break 2; }
+        }
+    }
+    return (bool) apply_filters( 'j5_show_hesco_promo', $has );
+}
+
+/* Product saved or trashed: drop the cached category lists so filters stay current. */
+function j5_filter_scope_flush() {
+    update_option( 'j5_fscope_ver', (int) get_option( 'j5_fscope_ver', 1 ) + 1, false ); // old keys just expire
+}
+add_action( 'woocommerce_update_product', 'j5_filter_scope_flush' );
+add_action( 'woocommerce_new_product', 'j5_filter_scope_flush' );
+add_action( 'trashed_post', 'j5_filter_scope_flush' );
