@@ -978,3 +978,19 @@ function j5_filter_scope_flush() {
 add_action( 'woocommerce_update_product', 'j5_filter_scope_flush' );
 add_action( 'woocommerce_new_product', 'j5_filter_scope_flush' );
 add_action( 'trashed_post', 'j5_filter_scope_flush' );
+
+/**
+ * Where the Hesco promo card links: the Hesco brand page (/brand/hesco-armor/),
+ * else the shop filtered to that brand. The old link used ?brand=hesco, which
+ * matches no brand, so it showed "Nothing meets those filters". J5-HESCO-LINK
+ */
+function j5_hesco_promo_url( $shop_url = '' ) {
+    $slug = (string) apply_filters( 'j5_hesco_brand_slug', 'hesco-armor' );
+    $tax  = j5_filter_brand_tax();
+    $term = get_term_by( 'slug', $slug, $tax );
+    if ( $term && 'product_brand' === $tax ) {
+        $link = get_term_link( $term );
+        if ( ! is_wp_error( $link ) ) return $link;
+    }
+    return add_query_arg( 'brand', $term ? $term->slug : $slug, $shop_url ? $shop_url : wc_get_page_permalink( 'shop' ) );
+}

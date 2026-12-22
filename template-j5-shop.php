@@ -243,7 +243,7 @@ if ( $j5_search_term !== '' ) :
                                 <h3 class="j5-promo-title">HESCO<br/><span class="accent">PLATES.</span><br/>ON SALE.</h3>
                                 <p class="j5-promo-desc">U.S.-made hard armor. NIJ IV certified. Limited pricing while inventory lasts.</p>
                             </div>
-                            <a href="<?php echo esc_url( add_query_arg( 'brand', 'hesco', $j5_shop_url ) ); ?>" class="j5-promo-cta">Shop HESCO →</a>
+                            <a href="<?php echo esc_url( ( function_exists( 'j5_hesco_promo_url' ) ? j5_hesco_promo_url( $j5_shop_url ) : add_query_arg( 'brand', 'hesco-armor', $j5_shop_url ) ) ); ?>" class="j5-promo-cta">Shop HESCO →</a>
                         </article>
                     <?php endif;
                 endforeach; ?>
