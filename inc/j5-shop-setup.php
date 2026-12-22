@@ -129,6 +129,31 @@ add_filter( 'template_include', 'j5_conditional_product_template', 9999 );
  *  3.  PRODUCT QUERY BUILDER — reads URL params, returns wc_get_products() args
  * ========================================================================== */
 
+/* J5-SHOP-VIEWS (2026-12-21): landing views for the home page buttons.
+ *   /shop/?view=new           New Arrivals: added in the last 60 days, newest first
+ *                             (falls back to the newest products overall when fewer than 8)
+ *   /shop/?view=best-sellers  Best Sellers: products that have sold, most sold first
+ * A view only sets the default sort; the customer can still pick another sort.
+ * ?orderby= (WooCommerce's own name, used by older links) is read as ?sort=. */
+function j5_shop_view() {
+    $v = sanitize_key( (string) ( $_GET['view'] ?? '' ) );
+    return in_array( $v, array( 'new', 'best-sellers' ), true ) ? $v : '';
+}
+
+function j5_shop_view_label( $view = null ) {
+    $view = null === $view ? j5_shop_view() : $view;
+    return 'new' === $view ? 'New Arrivals' : ( 'best-sellers' === $view ? 'Best Sellers' : '' );
+}
+
+function j5_effective_sort() {
+    $s = sanitize_key( (string) ( $_GET['sort'] ?? ( $_GET['orderby'] ?? '' ) ) );
+    if ( '' === $s ) {
+        $v = j5_shop_view();
+        $s = 'new' === $v ? 'date' : ( 'best-sellers' === $v ? 'popularity' : 'menu_order' );
+    }
+    return $s;
+}
+
 function j5_build_product_query_args() {
     /* J5-AUTOSCOPE-START */
     // Auto-scope to the current category/tag when on a taxonomy archive,
@@ -169,7 +194,7 @@ function j5_build_product_query_args() {
     );
 
     // Sort
-    $sort = sanitize_key( $_GET['sort'] ?? 'menu_order' );
+    $sort = j5_effective_sort(); /* J5-SHOP-VIEWS */
     switch ( $sort ) {
         case 'date':        $args['orderby'] = 'date';       $args['order'] = 'DESC'; break;
         case 'price':       $args['orderby'] = 'price';      $args['order'] = 'ASC';  break;
@@ -232,6 +257,18 @@ function j5_build_product_query_args() {
         $args['include'] = ! empty( $sale_ids ) ? $sale_ids : array( 0 );
     } elseif ( $availability === 'new' ) {
         $args['date_created'] = '>' . strtotime( '-30 days' );
+    }
+
+    // Landing views (J5-SHOP-VIEWS)
+    $view = j5_shop_view();
+    if ( 'best-sellers' === $view ) {
+        $args['meta_query'][] = array( 'key' => 'total_sales', 'value' => 0, 'compare' => '>', 'type' => 'NUMERIC' );
+    } elseif ( 'new' === $view && 'new' !== $availability ) {
+        $since  = '>' . strtotime( '-' . max( 1, (int) apply_filters( 'j5_new_arrivals_days', 60 ) ) . ' days' );
+        $recent = wc_get_products( array( 'status' => 'publish', 'visibility' => 'catalog', 'limit' => 8, 'return' => 'ids', 'date_created' => $since ) );
+        if ( count( $recent ) >= 8 ) {
+            $args['date_created'] = $since;
+        } // else: too few recent products, so just show the newest first
     }
 
     if ( ! empty( $tax_query ) ) {
@@ -321,6 +358,14 @@ function j5_get_active_filters() {
         $chips[] = array(
             'label'      => $min . '–' . $max,
             'remove_url' => j5_filter_remove_url( array( 'min_price', 'max_price' ), null ),
+        );
+    }
+
+    // View chip (J5-SHOP-VIEWS)
+    if ( '' !== j5_shop_view() ) {
+        $chips[] = array(
+            'label'      => j5_shop_view_label(),
+            'remove_url' => j5_filter_remove_url( 'view', null ),
         );
     }
 

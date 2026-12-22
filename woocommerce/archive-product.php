@@ -87,6 +87,9 @@ if ( function_exists( 'is_product_category' ) && is_product_category() ) {
         $j5_crumb_label = $j5_term_name;
         $j5_is_category_or_tag = true;
     }
+} elseif ( function_exists( 'j5_shop_view_label' ) && '' !== j5_shop_view_label() && function_exists( 'is_shop' ) && is_shop() ) { /* J5-SHOP-VIEWS */
+    $j5_page_title  = strtoupper( j5_shop_view_label() );
+    $j5_crumb_label = j5_shop_view_label();
 } elseif ( function_exists( 'is_product_tag' ) && is_product_tag() ) {
     $j5_term = get_queried_object();
     if ( $j5_term && ! empty( $j5_term->name ) ) {
@@ -227,7 +230,7 @@ if ( $j5_search_term !== '' ) :
                         'popularity' => 'Best Selling',
                         'rating'     => 'Top Rated',
                     );
-                    $current_sort = sanitize_key( $_GET['sort'] ?? 'menu_order' );
+                    $current_sort = function_exists( 'j5_effective_sort' ) ? j5_effective_sort() : sanitize_key( $_GET['sort'] ?? 'menu_order' ); /* J5-SHOP-VIEWS */
                     foreach ( $sort_opts as $key => $lbl ) :
                     ?>
                         <option value="<?php echo esc_attr( $key ); ?>" <?php selected( $current_sort, $key ); ?>><?php echo esc_html( $lbl ); ?></option>

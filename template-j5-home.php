@@ -299,7 +299,7 @@ get_header();
 				<div>
 					<h2 class="j5-block-title">New <span class="accent">Arrivals.</span></h2>
 				</div>
-				<a href="<?php echo esc_url( add_query_arg( 'orderby', 'date', $j5_shop_url ) ); ?>" class="j5-btn j5-btn-ghost">View All New <span class="arrow">&rarr;</span></a>
+				<a href="<?php echo esc_url( add_query_arg( 'view', 'new', $j5_shop_url ) ); ?>" class="j5-btn j5-btn-ghost">View All New <span class="arrow">&rarr;</span></a>
 			</div>
 			<div class="j5-prod-grid">
 				<?php foreach ( $j5_new_arrivals as $product ) : ?>
@@ -325,7 +325,7 @@ get_header();
 				<div>
 					<h2 class="j5-block-title">Best <span class="accent">Sellers.</span></h2>
 				</div>
-				<a href="<?php echo esc_url( add_query_arg( 'orderby', 'popularity', $j5_shop_url ) ); ?>" class="j5-btn j5-btn-ghost">View All Best Sellers <span class="arrow">&rarr;</span></a>
+				<a href="<?php echo esc_url( add_query_arg( 'view', 'best-sellers', $j5_shop_url ) ); ?>" class="j5-btn j5-btn-ghost">View All Best Sellers <span class="arrow">&rarr;</span></a>
 			</div>
 			<div class="j5-prod-grid">
 				<?php foreach ( $j5_best_sellers as $i => $product ) : ?>
