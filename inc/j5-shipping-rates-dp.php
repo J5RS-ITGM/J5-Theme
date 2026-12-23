@@ -53,7 +53,9 @@
  * Checkout rules (J5-SHIP-RULES-1, 2026-12-01, handoff section 3.7): settings.checkout_rules holds
  * Eric's switches from the DP. Every default is what this file did before the switch existed, so a
  * payload without them prices the same. See j5_rates_checkout_rules() for the list. Surcharge rules
- * carry basis cart | item | qty. settings.promo feeds the header and home page free shipping text
+ * carry basis cart | item | qty | qty_after_first (the last one, DP_SHIPPING_RULES_CONTRACT_ADDENDUM_2,
+ * 2026-12-22: amount x ( N - 1 ), N = units of every matching line across the cart, so the first
+ * unit rides on the base rate and each further unit pays the amount). settings.promo feeds the header and home page free shipping text
  * (inc/j5-free-shipping.php); settings.restriction_message replaces the blocked-destination wording
  * (inc/j5-shipping-restrictions.php).
  *
@@ -344,8 +346,8 @@ function j5_rates_dp_validate( $body ) {
 		$basis  = null;
 		if ( 'surcharge' === $effect ) {
 			$basis = isset( $r['basis'] ) && null !== $r['basis'] && '' !== $r['basis'] ? (string) $r['basis'] : 'cart';
-			if ( ! in_array( $basis, array( 'cart', 'item', 'qty' ), true ) ) {
-				$bad[] = $name . ': basis must be cart, item or qty';
+			if ( ! in_array( $basis, array( 'cart', 'item', 'qty', 'qty_after_first' ), true ) ) {
+				$bad[] = $name . ': basis "' . sanitize_text_field( $basis ) . '" is not known. It must be cart, item, qty or qty_after_first';
 				$basis = 'cart';
 			}
 		}
@@ -391,7 +393,7 @@ function j5_rates_dp_rules_resolved() {
 			'label'  => (string) ( $r['label'] ?? '' ),
 			'effect' => (string) ( $r['effect'] ?? '' ),
 			'amount' => null === ( $r['amount'] ?? null ) ? null : (float) $r['amount'],
-			'basis'  => in_array( (string) ( $r['basis'] ?? '' ), array( 'item', 'qty' ), true ) ? (string) $r['basis'] : 'cart',
+			'basis'  => in_array( (string) ( $r['basis'] ?? '' ), array( 'item', 'qty', 'qty_after_first' ), true ) ? (string) $r['basis'] : 'cart',
 		) );
 	}
 	$GLOBALS['j5_rates_dp_missing'] = array_values( array_unique( $missing ) );
@@ -423,6 +425,7 @@ function j5_rates_quote( $items, $settings, $rules, $dest = array() ) {
 	$sources  = array();
 	$flat_amt = null;
 	$sur      = array(); // rule id => amount, once per cart
+	$sur_n    = array(); // qty_after_first rules: rule id => [ amount, units matched across the cart ]
 	$excl     = false;
 	$has_over = false;
 	$has_norm = false;
@@ -467,6 +470,9 @@ function j5_rates_quote( $items, $settings, $rules, $dest = array() ) {
 					$sur[ $k ] = ( $sur[ $k ] ?? 0.0 ) + (float) $r['amount']; // once per matching cart line
 				} elseif ( 'qty' === $basis ) {
 					$sur[ $k ] = ( $sur[ $k ] ?? 0.0 ) + (float) $r['amount'] * max( 1, (int) ( $it['qty'] ?? 1 ) ); // once per unit
+				} elseif ( 'qty_after_first' === $basis ) {
+					// Counted across the whole cart, priced after the loop: amount x ( units - 1 ).
+					$sur_n[ $k ] = array( (float) $r['amount'], ( $sur_n[ $k ][1] ?? 0 ) + max( 1, (int) ( $it['qty'] ?? 1 ) ) );
 				} else {
 					$sur[ $k ] = (float) $r['amount']; // once per cart
 				}
@@ -479,6 +485,11 @@ function j5_rates_quote( $items, $settings, $rules, $dest = array() ) {
 		}
 		$has_norm         = true;
 		$sources[ $class ] = true;
+	}
+	foreach ( $sur_n as $k => $v ) {
+		if ( $v[1] > 1 ) {
+			$sur[ $k ] = $v[0] * ( $v[1] - 1 ); // the first unit adds nothing
+		}
 	}
 	if ( $has_over && ! $has_norm ) {
 		$sources[ $default ] = true; // oversize only: still pays one base source
