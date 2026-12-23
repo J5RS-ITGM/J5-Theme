@@ -535,6 +535,7 @@ get_header();
 
                 <div class="j5-tab-panel active" data-panel="description">
                     <?php echo j5_render_product_description( $description, $product ); ?>
+                    <?php do_action( 'j5_product_after_description', $product ); /* J5-TEKTO-FAQ: brand FAQ links, inc/j5-tekto-faq.php */ ?>
                 </div>
 
                 <?php if ( '' !== $j5_ballistics_html ) : ?>

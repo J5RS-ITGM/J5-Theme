@@ -1,0 +1,37 @@
+/* Brand FAQ pages (template-j5-tekto-faq.php). Flat, every answer visible, no script. */
+.j5bf{--f-gold:#C8A84E;--f-bg:#0B0B0B;--f-card:#151515;--f-line:#2a2a2a;--f-text:#f2f2f2;--f-dim:#b4b4b4;
+	background:var(--f-bg);color:var(--f-text);font-family:'Barlow','Helvetica Neue',Arial,sans-serif;font-size:17px;line-height:1.65}
+.j5bf *{box-sizing:border-box}
+.j5bf-wrap{max-width:900px;margin:0 auto;padding:0 24px}
+.j5bf a{color:var(--f-gold);text-decoration:underline;text-underline-offset:3px}
+.j5bf a:hover{color:#e3c46a}
+
+.j5bf-hero{padding:56px 0 40px;border-bottom:1px solid var(--f-line)}
+.j5bf-crumbs{display:flex;flex-wrap:wrap;gap:8px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#8a8a8a;margin:0 0 22px}
+.j5bf-crumbs a{color:#8a8a8a;text-decoration:none}
+.j5bf-crumbs a:hover{color:var(--f-gold)}
+.j5bf-h1{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:clamp(46px,6vw,76px);line-height:.95;letter-spacing:.01em;text-transform:uppercase;color:#fff;margin:0 0 18px}
+.j5bf-lead{font-size:19px;color:#cfcfcf;margin:0 0 26px;max-width:720px}
+.j5bf-jump{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.j5bf-jump a{display:block;padding:8px 14px;border:1px solid var(--f-line);border-radius:2px;background:var(--f-card);color:var(--f-text);text-decoration:none;font-family:'Bebas Neue',Impact,sans-serif;font-size:17px;letter-spacing:.08em;text-transform:uppercase}
+.j5bf-jump a:hover{border-color:var(--f-gold);color:var(--f-gold)}
+
+.j5bf-body{padding-bottom:72px}
+.j5bf-group{padding:48px 0 8px;scroll-margin-top:90px}
+.j5bf-h2{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:clamp(30px,3.4vw,40px);line-height:1;letter-spacing:.015em;text-transform:uppercase;color:#fff;margin:0 0 8px;padding-bottom:14px;border-bottom:2px solid var(--f-gold)}
+.j5bf-qa{padding:22px 0;border-bottom:1px solid var(--f-line);scroll-margin-top:90px}
+.j5bf-qa h3{font-family:'Barlow',sans-serif;font-weight:600;font-size:20px;line-height:1.35;color:#fff;margin:0 0 8px}
+.j5bf-qa p{margin:0;color:var(--f-dim)}
+
+.j5bf-knives{list-style:none;margin:18px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.j5bf-knives a{display:block;padding:14px 18px;background:var(--f-card);border:1px solid var(--f-line);border-radius:2px;color:#fff;text-decoration:none;font-weight:600}
+.j5bf-knives a:hover{border-color:var(--f-gold);color:var(--f-gold)}
+.j5bf-more{margin:24px 0 0;color:var(--f-dim)}
+
+@media (max-width:760px){
+	.j5bf{font-size:16px}
+	.j5bf-wrap{padding:0 16px}
+	.j5bf-hero{padding:40px 0 30px}
+	.j5bf-group{padding-top:36px}
+	.j5bf-knives{grid-template-columns:1fr}
+}
