@@ -40,7 +40,7 @@ get_header();
 			<form class="j5nc-form" id="j5nc-form" action="<?php echo esc_url( get_permalink() ); ?>" method="get" role="search">
 				<div class="j5nc-field j5nc-field--q">
 					<label for="j5nc-q">Manufacturer Or Model</label>
-					<input type="search" id="j5nc-q" name="q" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Example: Hesco 4800" required>
+					<input type="search" id="j5nc-q" name="q" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Example: Hesco 3810" required>
 				</div>
 				<div class="j5nc-field">
 					<label for="j5nc-kind">Armor Type</label>
