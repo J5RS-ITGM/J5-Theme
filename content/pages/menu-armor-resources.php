@@ -3,7 +3,7 @@
  * Menus for the NIJ Check Tool and the other armor reference pages (Eric, 12/29/2026).
  *
  * Header menu, new top-level item at the end:
- *   Ballistic Armor Resources        -> /nij-check-tool/
+ *   Armor Resources                  -> /nij-check-tool/   (was "Ballistic Armor Resources"; renamed in place)
  *     - NIJ List Lookup              -> /nij-check-tool/list-lookup/
  *     - NIJ Notice Board             -> /nij-check-tool/notices/
  *     - NIJ Armor Guide              -> /nij-certified-body-armor/
@@ -16,7 +16,8 @@
  * Re-runnable: skips anything already in place. Prints each menu before and after.
  * Run: wp eval-file wp-content/themes/j5-theme/content/pages/menu-armor-resources.php
  */
-$top_label = 'Ballistic Armor Resources';
+$top_label = 'Armor Resources';
+$old_labels = array( 'Ballistic Armor Resources' ); // earlier names for the same item; renamed in place
 $foot_label = 'NIJ Check Tool';
 
 $hub = get_page_by_path( 'nij-check-tool' );
@@ -62,7 +63,16 @@ foreach ( $head as $menu ) {
 	$last  = 0;
 	foreach ( $items as $i ) {
 		$last = max( $last, (int) $i->menu_order );
-		if ( ! $i->menu_item_parent && 0 === strcasecmp( trim( html_entity_decode( $i->title, ENT_QUOTES, 'UTF-8' ) ), $top_label ) ) { $top = (int) $i->ID; }
+		$t = trim( html_entity_decode( $i->title, ENT_QUOTES, 'UTF-8' ) );
+		if ( $i->menu_item_parent ) { continue; }
+		if ( 0 === strcasecmp( $t, $top_label ) ) { $top = (int) $i->ID; }
+		foreach ( $old_labels as $old ) {
+			if ( ! $top && 0 === strcasecmp( $t, $old ) ) {
+				$top = (int) $i->ID;
+				wp_update_post( array( 'ID' => $top, 'post_title' => $top_label ) );
+				echo "Renamed \"$old\" to \"$top_label\"\n";
+			}
+		}
 	}
 	if ( ! $top ) {
 		$top = $page_item( $menu, $top_label, $hub, 0, ++$last );

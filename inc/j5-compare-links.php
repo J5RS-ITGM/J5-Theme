@@ -180,3 +180,52 @@ add_action( 'wp_head', function () {
 	if ( ! ( is_singular( 'post' ) || ( function_exists( 'is_product' ) && is_product() ) ) ) return;
 	echo '<style id="j5-cmp-callout">.j5-cmp-callout{margin:28px 0;padding:18px 20px;border:1px solid #4a3e22;border-left:3px solid #d4a044;border-radius:6px;background:#17140c;color:#e6e3da;overflow-wrap:anywhere}.j5-cmp-callout__t{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:17px;letter-spacing:.08em;text-transform:uppercase;color:#f0bc5a;margin:0 0 6px}.j5-cmp-callout p{margin:0 0 10px;font-size:15px;line-height:1.5;color:#e6e3da}.j5-cmp-callout__a,.j5-cmp-callout__a:visited{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:#f0bc5a;text-decoration:underline;text-underline-offset:3px}.j5-cmp-callout__a:hover{color:#fff}</style>' . "\n";
 }, 30 );
+
+/**
+ * Home page "Armor Resources" section (Eric, 12/30/2026). Sits where the Compare Armor feature
+ * was and covers all four reference tools, the comparison tool included, under the same name as
+ * the header menu item. j5_home_compare_feature() above is kept but no longer called by the home template.
+ * Cards whose page is missing or unpublished are left out; with none, nothing prints.
+ */
+function j5_home_armor_resources() {
+	$page = function ( $path ) {
+		$p = get_page_by_path( $path );
+		return ( $p && 'publish' === $p->post_status ) ? get_permalink( $p ) : '';
+	};
+	$hub   = $page( 'nij-check-tool' );
+	$cards = array(
+		array( 'NIJ List Lookup', 'See if a body armor model is on the NIJ Compliant Products List, and what NIJ says about it today.', 'Look Up A Model', $page( 'nij-check-tool/list-lookup' ) ),
+		array( 'NIJ Notice Board', 'Every NIJ Advisory Notice and Safety Notice, newest first, each linked to NIJ.', 'Browse Notices', $page( 'nij-check-tool/notices' ) ),
+		array( 'NIJ Armor Guide', 'What the NIJ levels and the 0101.06 and 0101.07 standards mean.', 'Read The Guide', $page( 'nij-certified-body-armor' ) ),
+		array( 'Armor Comparison Tool', 'Plates side by side, with specs straight from each manufacturer\'s spec sheet.', 'Compare Plates', j5_armor_compare_url() ),
+	);
+	$cards = array_values( array_filter( $cards, function ( $c ) { return '' !== $c[3]; } ) );
+	if ( ! $cards ) return;
+	?>
+	<!-- === J5-HOME-RESOURCES-START === -->
+	<section class="j5-block j5-block-alt j5-home-compare j5-home-res" aria-labelledby="j5-home-res-t">
+		<div class="j5-container j5-home-compare__grid">
+			<div class="j5-home-compare__copy">
+				<h2 id="j5-home-res-t" class="j5-block-title">Armor <span class="accent">Resources.</span></h2>
+				<p class="j5-home-compare__desc">Free tools for anyone buying or issuing body armor, whether you buy from us or not. Check a model against the NIJ list, read NIJ's notices, learn what the levels mean and compare plates side by side.</p>
+				<?php if ( $hub ) : ?>
+				<div class="j5-home-compare__ctas">
+					<a href="<?php echo esc_url( $hub ); ?>" class="j5-btn j5-btn-primary">Open The NIJ Check Tool <span class="arrow">&rarr;</span></a>
+				</div>
+				<?php endif; ?>
+				<p class="j5-home-compare__note">Not affiliated with or endorsed by NIJ. Data from the NIJ Compliant Products List and NIJ notices.</p>
+			</div>
+			<div class="j5-home-res__cards">
+				<?php foreach ( $cards as $c ) : ?>
+					<a class="j5-home-res__card" href="<?php echo esc_url( $c[3] ); ?>">
+						<span class="j5-home-res__t"><?php echo esc_html( $c[0] ); ?></span>
+						<span class="j5-home-res__d"><?php echo esc_html( $c[1] ); ?></span>
+						<span class="j5-home-res__go"><?php echo esc_html( $c[2] ); ?> <span class="arrow" aria-hidden="true">&rarr;</span></span>
+					</a>
+				<?php endforeach; ?>
+			</div>
+		</div>
+	</section>
+	<!-- === J5-HOME-RESOURCES-END === -->
+	<?php
+}

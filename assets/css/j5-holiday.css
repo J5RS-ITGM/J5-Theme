@@ -5,9 +5,11 @@
    ========================================================================== */
 
 /* --- Header logo, every page: chimney icon + "Rescue Supply" ---------------
+   Christmas stage only (Eric, 12/30/2026): after 12/25 the regular J5 logo is back
+   while the garland, lights and snow run to the end date.
    The real site name stays in the markup; only what is painted changes. */
-body.j5-holiday #j5-site-header .j5-logo { gap: 7px; }
-body.j5-holiday #j5-site-header .j5-logo__mark {
+body.j5-holiday-christmas #j5-site-header .j5-logo { gap: 7px; }
+body.j5-holiday-christmas #j5-site-header .j5-logo__mark {
 	width: 46px;
 	height: 47px;
 	margin-top: -6px;
@@ -16,12 +18,12 @@ body.j5-holiday #j5-site-header .j5-logo__mark {
 	font-size: 0;
 	background: transparent url('../img/holiday/chimney.png') center / contain no-repeat;
 }
-body.j5-holiday #j5-site-header .j5-logo__wordmark { font-size: 0; }
-body.j5-holiday #j5-site-header .j5-logo__wordmark::after { content: "Rescue Supply"; font-size: 22px; }
+body.j5-holiday-christmas #j5-site-header .j5-logo__wordmark { font-size: 0; }
+body.j5-holiday-christmas #j5-site-header .j5-logo__wordmark::after { content: "Rescue Supply"; font-size: 22px; }
 @media (max-width: 768px) {
-	body.j5-holiday #j5-site-header .j5-logo { gap: 6px; }
-	body.j5-holiday #j5-site-header .j5-logo__mark { width: 38px; height: 39px; margin-top: -4px; }
-	body.j5-holiday #j5-site-header .j5-logo__wordmark::after { font-size: 16px; }
+	body.j5-holiday-christmas #j5-site-header .j5-logo { gap: 6px; }
+	body.j5-holiday-christmas #j5-site-header .j5-logo__mark { width: 38px; height: 39px; margin-top: -4px; }
+	body.j5-holiday-christmas #j5-site-header .j5-logo__wordmark::after { font-size: 16px; }
 }
 
 /* --- Holiday bar (home page, above the utility bar) ----------------------- */

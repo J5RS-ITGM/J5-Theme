@@ -10,11 +10,11 @@
  *              Santa-hat hero photo, gift ideas strip, "Shop gift ideas" link,
  *              garland + lights, snow, chimney logo, holiday bar.
  *   winter     day after J5_HOLIDAY_XMAS_END .. J5_HOLIDAY_END
- *              garland + lights, snow, chimney logo, greeting bar. The regular
- *              hero photo comes back and the gift strip is gone.
+ *              garland + lights, snow, greeting bar. The regular logo and the
+ *              regular hero photo come back and the gift strip is gone.
  *
  * Where it shows:
- *   - Chimney logo + "Rescue Supply" wordmark: site header, every page.
+ *   - Chimney logo + "Rescue Supply" wordmark: site header, every page, christmas stage only.
  *   - Everything else: home page only (template-j5-home.php).
  *
  * Admin preview without switching it on (logged-in admins only):

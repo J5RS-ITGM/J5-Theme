@@ -2143,6 +2143,18 @@ body.j5-home-template .j5-hero-title .j5-hero-sub2 {
 	.j5-home-compare__pill { grid-column: 2; grid-row: 1; }
 	.j5-home-compare__ctas .j5-btn { flex: 1 1 100%; justify-content: center; }
 }
+/* === J5-HOME-RESOURCES (2026-12-30): Armor Resources cards, in the Compare Armor feature's place (inc/j5-compare-links.php) === */
+.j5-home-res__cards { flex: 1 1 560px; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.j5-home-res__card { display: flex; flex-direction: column; gap: 10px; padding: 24px; background: var(--j5-bg-card); border: 1px solid var(--j5-border); border-top: 3px solid var(--j5-gold); border-radius: 2px; text-decoration: none; transition: border-color .15s ease, transform .15s ease; }
+.j5-home-res__card:hover { border-color: var(--j5-gold); transform: translateY(-2px); }
+.j5-home-res__t { font-family: 'Bebas Neue', sans-serif; font-size: 28px; line-height: 1; letter-spacing: .03em; text-transform: uppercase; color: var(--j5-bone) !important; }
+/* !important on the three colors: the home page's base span color rule outranks any class selector */
+.j5-home-res__d { flex: 1 1 auto; font-size: 15px; line-height: 1.45; color: #c9c6bc !important; }
+body.j5-home-template a.j5-home-res__card .j5-home-res__go { font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 15px; letter-spacing: .08em; text-transform: uppercase; color: var(--j5-gold-hi) !important; }
+@media (max-width: 760px) {
+	.j5-home-res__cards { flex-basis: 100%; grid-template-columns: 1fr; gap: 12px; }
+	.j5-home-res__card { padding: 20px; }
+}
 
 /* === J5-HOME-REWARDS-DEALS (2026-12-10): home Rewards + Deals & Bundles sections (inc/j5-home-rewards-deals.php) === */
 .j5-home-rewards__grid { display: flex; flex-wrap: wrap; align-items: center; gap: 56px; }

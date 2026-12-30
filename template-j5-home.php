@@ -289,7 +289,7 @@ get_header();
 	<!-- === J5-HOME-CATEGORIES-END === -->
 
 
-	<?php if ( function_exists( 'j5_home_compare_feature' ) ) j5_home_compare_feature(); /* J5-HOME-COMPARE */ ?>
+	<?php if ( function_exists( 'j5_home_armor_resources' ) ) j5_home_armor_resources(); /* J5-HOME-RESOURCES: replaced the Compare Armor feature 12/30/2026 */ ?>
 
 	<!-- === J5-HOME-NEW-ARRIVALS-START === -->
 	<?php if ( ! empty( $j5_new_arrivals ) ) : ?>
