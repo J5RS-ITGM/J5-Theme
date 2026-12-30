@@ -177,6 +177,91 @@
 		});
 	}
 
+	/* Manufacturer pick list: a short scrolling list under the box, filtered as you type. */
+	(function () {
+		var list = document.getElementById('j5nc-mans');
+		var data = document.getElementById('j5nc-mans-data');
+		if (!manIn || !list || !data) { return; }
+		var names = [];
+		try { names = JSON.parse(data.textContent) || []; } catch (e) { return; }
+		if (!names.length) { return; }
+		var active = -1;
+		var shown = [];
+
+		function close() {
+			list.hidden = true;
+			active = -1;
+			manIn.setAttribute('aria-expanded', 'false');
+			manIn.removeAttribute('aria-activedescendant');
+		}
+		function mark(i) {
+			var items = list.children;
+			if (active > -1 && items[active]) { items[active].classList.remove('is-on'); items[active].setAttribute('aria-selected', 'false'); }
+			active = i;
+			if (i > -1 && items[i]) {
+				items[i].classList.add('is-on');
+				items[i].setAttribute('aria-selected', 'true');
+				manIn.setAttribute('aria-activedescendant', items[i].id);
+				var top = items[i].offsetTop, bottom = top + items[i].offsetHeight;
+				if (top < list.scrollTop) { list.scrollTop = top; }
+				else if (bottom > list.scrollTop + list.clientHeight) { list.scrollTop = bottom - list.clientHeight; }
+			}
+		}
+		function open() {
+			var typed = manIn.value.replace(/\s+/g, ' ').trim().toLowerCase();
+			var starts = [], has = [];
+			names.forEach(function (n) {
+				var at = typed ? n.toLowerCase().indexOf(typed) : 0;
+				if (at === 0) { starts.push(n); } else if (at > 0) { has.push(n); }
+			});
+			shown = starts.concat(has);
+			list.textContent = '';
+			active = -1;
+			if (!shown.length || (shown.length === 1 && shown[0].toLowerCase() === typed)) { close(); return; }
+			shown.forEach(function (n, i) {
+				var li = el('li', '', n);
+				li.id = 'j5nc-man-' + i;
+				li.setAttribute('role', 'option');
+				li.setAttribute('aria-selected', 'false');
+				list.appendChild(li);
+			});
+			list.scrollTop = 0;
+			list.hidden = false;
+			manIn.setAttribute('aria-expanded', 'true');
+		}
+		function pick(i) {
+			if (shown[i] === undefined) { return; }
+			manIn.value = shown[i];
+			close();
+		}
+
+		manIn.addEventListener('focus', open);
+		manIn.addEventListener('click', function () { if (list.hidden) { open(); } });
+		manIn.addEventListener('input', open);
+		manIn.addEventListener('blur', function () { setTimeout(close, 150); });
+		manIn.addEventListener('keydown', function (e) {
+			if (e.key === 'ArrowDown') {
+				e.preventDefault();
+				if (list.hidden) { open(); }
+				if (shown.length) { mark(active < shown.length - 1 ? active + 1 : 0); }
+			} else if (e.key === 'ArrowUp') {
+				e.preventDefault();
+				if (!list.hidden && shown.length) { mark(active > 0 ? active - 1 : shown.length - 1); }
+			} else if (e.key === 'Enter') {
+				if (!list.hidden && active > -1) { e.preventDefault(); pick(active); } else { close(); }
+			} else if (e.key === 'Escape') {
+				if (!list.hidden) { e.preventDefault(); close(); }
+			}
+		});
+		/* mousedown, not click: it lands before the box loses focus */
+		list.addEventListener('mousedown', function (e) {
+			var li = e.target && e.target.closest ? e.target.closest('li') : null;
+			if (!li) { return; }
+			e.preventDefault();
+			pick(Array.prototype.indexOf.call(list.children, li));
+		});
+	})();
+
 	form.addEventListener('submit', function (e) { e.preventDefault(); check(true); });
 
 	/* A shared link (?q=...&kind=...) runs the search on load. */

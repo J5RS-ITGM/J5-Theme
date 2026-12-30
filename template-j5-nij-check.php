@@ -42,10 +42,13 @@ get_header();
 			<form class="j5nc-form" id="j5nc-form" action="<?php echo esc_url( get_permalink() ); ?>" method="get" role="search">
 				<div class="j5nc-field">
 					<label for="j5nc-man">Manufacturer</label>
-					<input type="search" id="j5nc-man" name="manufacturer" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="<?php echo $j5l_mans ? 'Type or pick a manufacturer' : 'Example: Hesco'; ?>"<?php echo $j5l_mans ? ' list="j5nc-mans"' : ''; ?>>
-					<?php if ( $j5l_mans ) : ?>
-						<datalist id="j5nc-mans"><?php foreach ( $j5l_mans as $j5l_name ) : ?><option value="<?php echo esc_attr( $j5l_name ); ?>"><?php endforeach; ?></datalist>
-					<?php endif; ?>
+					<div class="j5nc-combo">
+						<input type="search" id="j5nc-man" name="manufacturer" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="<?php echo $j5l_mans ? 'Type or pick a manufacturer' : 'Example: Hesco'; ?>"<?php echo $j5l_mans ? ' role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="j5nc-mans"' : ''; ?>>
+						<?php if ( $j5l_mans ) : /* our own short list under the box: the browser's built-in one fills the whole screen */ ?>
+							<ul class="j5nc-combo__list" id="j5nc-mans" role="listbox" aria-label="Manufacturers" hidden></ul>
+							<script type="application/json" id="j5nc-mans-data"><?php echo wp_json_encode( array_values( $j5l_mans ), JSON_HEX_TAG | JSON_HEX_AMP ); ?></script>
+						<?php endif; ?>
+					</div>
 				</div>
 				<div class="j5nc-field j5nc-field--q">
 					<label for="j5nc-q">Model</label>

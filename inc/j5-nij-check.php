@@ -63,6 +63,8 @@ function j5nc_text( $v, $max = 200 ) {
 	if ( ! is_scalar( $v ) ) {
 		return '';
 	}
+	// The DP's copy of the NIJ list carries HTML entities in a few names ("A&amp;A ..."): show the real character.
+	$v = html_entity_decode( (string) $v, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 	$s = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( (string) $v ) ) );
 	return function_exists( 'mb_substr' ) ? mb_substr( $s, 0, $max ) : substr( $s, 0, $max );
 }
@@ -260,6 +262,12 @@ function j5nc_rest( WP_REST_Request $req ) {
 
 	// Manufacturer box alone: the DP's q matches the manufacturer or the model, so send the name as q too.
 	$args = array_filter( array( 'q' => '' !== $q ? $q : $man, 'manufacturer' => $man, 'kind' => $kind ), 'strlen' );
+	// The DP stores "&" in names as "&amp;" today, so send it that way or those companies never match. Drop this when the DP decodes at import (WC_NIJ_NAMES_ENTITIES_NOTE_1).
+	foreach ( array( 'q', 'manufacturer' ) as $k ) {
+		if ( isset( $args[ $k ] ) ) {
+			$args[ $k ] = str_replace( '&', '&amp;', str_replace( '&amp;', '&', $args[ $k ] ) );
+		}
+	}
 	$args['limit'] = J5NC_LIMIT;
 	$res  = wp_remote_get( add_query_arg( array_map( 'rawurlencode', $args ), j5as_base() . '/nij-check' ), array(
 		'timeout' => J5NC_TIMEOUT,
