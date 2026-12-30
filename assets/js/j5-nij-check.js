@@ -41,7 +41,7 @@
 	if (!form || !box || !input || !cfg.route) { return; } /* hub and notice board: copy buttons only */
 
 	var seq = 0;
-	var man = ''; /* set only by a shared result link (?manufacturer=); a new search clears it */
+	var manIn = document.getElementById('j5nc-man');
 
 	function el(tag, cls, text) {
 		var n = document.createElement(tag);
@@ -122,7 +122,7 @@
 	function render(d) {
 		box.textContent = '';
 		if (d.short) {
-			message('Type at least 2 characters of the manufacturer or the model.');
+			message('Type at least 2 characters in the manufacturer box or the model box.');
 			return;
 		}
 		var rows = d.rows || [];
@@ -130,7 +130,7 @@
 			box.appendChild(el('p', 'j5nc-msg is-sample', 'Sample data. The Dealer Portal route is not live yet, so only administrators see these rows. Visitors see "not available".'));
 		}
 		if (!rows.length) {
-			box.appendChild(el('p', 'j5nc-msg', 'We did not find that model on the NIJ list. Check the spelling against the label on the armor and try again.'));
+			box.appendChild(el('p', 'j5nc-msg', 'We did not find that on the NIJ list. Check the spelling against the label on the armor and try again.'));
 			if (d.checked) { box.appendChild(el('p', 'j5nc-checked', 'NIJ list checked ' + d.checked)); }
 			return;
 		}
@@ -140,21 +140,22 @@
 		}
 		rows.forEach(function (r) { box.appendChild(card(r, d.checked)); });
 		if (d.more) {
-			box.appendChild(el('p', 'j5nc-msg', 'There are more matches than we can show here. Add the manufacturer or more of the model number to narrow it down.'));
+			box.appendChild(el('p', 'j5nc-msg', 'There are more matches than we can show here. Fill in the manufacturer or more of the model number to narrow it down.'));
 		}
 	}
 
 	function check(pushUrl) {
 		var q = input.value.replace(/\s+/g, ' ').trim().slice(0, 120);
+		var man = manIn ? manIn.value.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
 		var k = kind ? kind.value : '';
-		if (q.length < 2) { render({ short: true }); return; }
+		if (q.length < 2 && man.length < 2) { render({ short: true }); return; }
 
 		var mine = ++seq;
 		box.setAttribute('aria-busy', 'true');
 		go.disabled = true;
 		message('Checking the NIJ list…');
 
-		var tail = 'q=' + encodeURIComponent(q) + (man ? '&manufacturer=' + encodeURIComponent(man) : '') + (k ? '&kind=' + encodeURIComponent(k) : '');
+		var tail = [q ? 'q=' + encodeURIComponent(q) : '', man ? 'manufacturer=' + encodeURIComponent(man) : '', k ? 'kind=' + encodeURIComponent(k) : ''].filter(Boolean).join('&');
 		var url = cfg.route + (cfg.route.indexOf('?') === -1 ? '?' : '&') + tail;
 		var opts = { credentials: 'same-origin', headers: { Accept: 'application/json' } };
 		if (cfg.nonce) { opts.headers['X-WP-Nonce'] = cfg.nonce; }
@@ -176,14 +177,14 @@
 		});
 	}
 
-	form.addEventListener('submit', function (e) { e.preventDefault(); man = ''; check(true); });
+	form.addEventListener('submit', function (e) { e.preventDefault(); check(true); });
 
 	/* A shared link (?q=...&kind=...) runs the search on load. */
 	try {
 		var p = new URLSearchParams(location.search);
-		if (p.get('q')) {
-			input.value = p.get('q').slice(0, 120);
-			man = (p.get('manufacturer') || '').slice(0, 120);
+		if (p.get('q') || p.get('manufacturer')) {
+			input.value = (p.get('q') || '').slice(0, 120);
+			if (manIn) { manIn.value = (p.get('manufacturer') || '').slice(0, 120); }
 			if (kind && (p.get('kind') === 'hard' || p.get('kind') === 'soft')) { kind.value = p.get('kind'); }
 			check(false);
 		}

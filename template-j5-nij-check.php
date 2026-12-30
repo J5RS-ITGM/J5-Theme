@@ -36,18 +36,22 @@ get_header();
 	<header class="j5nc-hero">
 		<div class="j5nc-wrap j5nc-wrap--wide">
 			<h1 class="j5nc-h1">NIJ List Lookup</h1>
-			<p class="j5nc-lead">Type the manufacturer, the model, or both, the way they read on the armor's label. You will see what NIJ says about that armor today, with any NIJ Advisory or Safety Notice behind it.</p>
+			<p class="j5nc-lead">Type the manufacturer, the model, or both, the way they read on the armor's label. Use the manufacturer box alone to browse that company's listings. You will see what NIJ says about that armor today, with any NIJ Advisory or Safety Notice behind it.</p>
 
 			<form class="j5nc-form" id="j5nc-form" action="<?php echo esc_url( get_permalink() ); ?>" method="get" role="search">
+				<div class="j5nc-field">
+					<label for="j5nc-man">Manufacturer</label>
+					<input type="search" id="j5nc-man" name="manufacturer" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Example: Hesco">
+				</div>
 				<div class="j5nc-field j5nc-field--q">
-					<label for="j5nc-q">Manufacturer Or Model</label>
-					<input type="search" id="j5nc-q" name="q" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Example: Hesco 3810" required>
+					<label for="j5nc-q">Model</label>
+					<input type="search" id="j5nc-q" name="q" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Example: 3810">
 				</div>
 				<div class="j5nc-field">
 					<label for="j5nc-kind">Armor Type</label>
 					<select id="j5nc-kind" name="kind">
 						<option value="">All Armor</option>
-						<option value="hard">Hard Armor (Plates And Shields)</option>
+						<option value="hard">Hard Armor (Plates)</option>
 						<option value="soft">Soft Armor</option>
 					</select>
 				</div>
@@ -67,7 +71,7 @@ get_header();
 			<h2 class="j5nc-h2">What The Results Mean</h2>
 			<dl class="j5nc-key">
 				<?php foreach ( j5nc_standings() as $s ) : ?>
-					<div><dt><?php echo j5nc_badge( $s[0], $s[1] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></dt><dd><?php echo esc_html( $s[2] ); ?></dd></div>
+					<div><dt><?php echo j5nc_badge( $s[0], $s[1] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></dt><dd><?php echo esc_html( $s[2] . ( 'No Longer Made' === $s[0] ? ' Soft armor in this group is not eligible for BVP funds on new orders.' : '' ) ); ?></dd></div>
 				<?php endforeach; ?>
 			</dl>
 			<?php if ( $j5l_notices ) : ?><p>Want every notice in one list? Open the <a href="<?php echo esc_url( $j5l_notices ); ?>">NIJ Notice Board</a>.</p><?php endif; ?>

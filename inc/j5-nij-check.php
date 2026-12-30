@@ -50,7 +50,7 @@ const J5NC_LIMIT     = 25;
 function j5nc_standings() {
 	return array(
 		'listed'         => array( 'On the List', 'ok', 'On the NIJ Compliant Products List today.' ),
-		'no_longer_made' => array( 'No Longer Made', 'warn', 'NIJ lists this model as inactive. NIJ still counts armor already in service as compliant. It is not eligible for BVP funds on new orders.' ),
+		'no_longer_made' => array( 'No Longer Made', 'warn', 'NIJ lists this model as inactive. NIJ still counts armor already in service as compliant.' ),
 		'suspended'      => array( 'Suspended', 'bad', 'NIJ has an open Advisory Notice on this model and is reviewing it. Read the notice for what NIJ says.' ),
 		'removed'        => array( 'Removed by NIJ', 'bad', 'NIJ removed this model under a Safety Notice, or permanently removed the company from the list. Read the notice for what NIJ says.' ),
 		'check_notice'   => array( 'Check the Notice', 'bad', 'An NIJ notice names this model number under this or another company. Read the notice to see whether it covers your armor.' ),
@@ -137,11 +137,18 @@ function j5nc_row( $r ) {
 			$notice['names'] = 'Notice names: ' . implode( ', ', array_filter( array( $who, '' !== $which ? 'model ' . $which : '' ), 'strlen' ) );
 		}
 	}
+	// BVP only pays for soft armor, so the BVP line goes on inactive soft armor only (Eric, 12/29/2026). Never on plates.
+	$meaning = $st[ $key ][2];
+	$armor   = strtolower( (string) ( $r['armor'] ?? '' ) );
+	$is_soft = 'soft' === $armor || ( 'hard' !== $armor && preg_match( '/flexible|soft/i', (string) ( $r['type'] ?? '' ) ) && ! preg_match( '/hard|plate|rigid/i', (string) ( $r['type'] ?? '' ) ) );
+	if ( 'no_longer_made' === $key && $is_soft ) {
+		$meaning .= ' ' . J5NC_BVP_LINE;
+	}
 	return array(
 		'standing'     => $key,
 		'label'        => $st[ $key ][0],
 		'tone'         => $st[ $key ][1],
-		'meaning'      => $st[ $key ][2],
+		'meaning'      => $meaning,
 		'manufacturer' => j5nc_text( $r['manufacturer'] ?? '' ), // exactly as NIJ lists it
 		'model'        => j5nc_text( $r['model'] ?? '' ),
 		'threat'       => j5nc_threat( $r['threat_level'] ?? '' ),
@@ -251,7 +258,8 @@ function j5nc_rest( WP_REST_Request $req ) {
 		return $out( array( 'ok' => false, 'error' => 'slow_down' ), 429 );
 	}
 
-	$args = array_filter( array( 'q' => $q, 'manufacturer' => $man, 'kind' => $kind ), 'strlen' );
+	// Manufacturer box alone: the DP's q matches the manufacturer or the model, so send the name as q too.
+	$args = array_filter( array( 'q' => '' !== $q ? $q : $man, 'manufacturer' => $man, 'kind' => $kind ), 'strlen' );
 	$args['limit'] = J5NC_LIMIT;
 	$res  = wp_remote_get( add_query_arg( array_map( 'rawurlencode', $args ), j5as_base() . '/nij-check' ), array(
 		'timeout' => J5NC_TIMEOUT,
@@ -480,6 +488,11 @@ function j5nc_form_hidden( $url ) {
 			echo '<input type="hidden" name="' . esc_attr( $k ) . '" value="' . esc_attr( $v ) . '">';
 		}
 	}
+}
+
+/** Shown on inactive soft armor only. Hard armor is not eligible for BVP at all, so it never gets this line. */
+if ( ! defined( 'J5NC_BVP_LINE' ) ) {
+	define( 'J5NC_BVP_LINE', 'It is not eligible for BVP funds on new orders.' );
 }
 
 /** The tool's address. It went live as /nij-checker/ and was renamed the same day; the old address redirects. */
