@@ -1,6 +1,6 @@
 <?php
 /**
- * J5 NIJ Checker, "Check Your Armor" (WC_NIJ_CHECKER_CONTRACT_1, 12/29/2026)
+ * J5 NIJ Check Tool (WC_NIJ_CHECKER_CONTRACT_1, 12/29/2026). Eric's name for it is "NIJ Check Tool", not "checker".
  * -------------------------------------------------------------------------
  * The DP pulls the NIJ Compliant Products List and NIJ's notice board every
  * morning. This module is the store side of the public checker:
@@ -31,9 +31,9 @@
  * hub hides its counts and the board says it is not available (administrators get sample rows).
  *
  * Pages (tools/nij-check-apply.sh creates them):
- *   /nij-checker/               template-j5-nij-hub.php      hub
- *   /nij-checker/list-lookup/   template-j5-nij-check.php    tool 1, NIJ List Lookup
- *   /nij-checker/notices/       template-j5-nij-notices.php  tool 2, NIJ Notice Board
+ *   /nij-check-tool/               template-j5-nij-hub.php      hub
+ *   /nij-check-tool/list-lookup/   template-j5-nij-check.php    tool 1, NIJ List Lookup
+ *   /nij-check-tool/notices/       template-j5-nij-notices.php  tool 2, NIJ Notice Board
  * Script assets/js/j5-nij-check.js, styles assets/css/j5-nij-check.css.
  *
  * @package j5-theme
@@ -283,7 +283,7 @@ add_action( 'admin_notices', function () {
 	if ( ! $at || ! current_user_can( 'manage_options' ) ) {
 		return;
 	}
-	echo '<div class="notice notice-error"><p><strong>NIJ checker:</strong> the Dealer Portal refused the ArmorSync secret on ' . esc_html( wp_date( 'm/d/Y g:i a', $at ) ) . '. J5_ARMORSYNC_SECRET in wp-config no longer matches ArmorSync, Settings, Website Units. The Check Your Armor page shows "not available" until they match.</p></div>';
+	echo '<div class="notice notice-error"><p><strong>NIJ Check Tool:</strong> the Dealer Portal refused the ArmorSync secret on ' . esc_html( wp_date( 'm/d/Y g:i a', $at ) ) . '. J5_ARMORSYNC_SECRET in wp-config no longer matches ArmorSync, Settings, Website Units. The NIJ Check Tool pages show "not available" until they match.</p></div>';
 } );
 
 
@@ -295,8 +295,17 @@ add_action( 'admin_notices', function () {
 function j5nc_url( $which ) {
 	static $cache = array();
 	if ( ! isset( $cache[ $which ] ) ) {
-		$paths = array( 'hub' => 'nij-checker', 'lookup' => 'nij-checker/list-lookup', 'notices' => 'nij-checker/notices' );
-		$page  = isset( $paths[ $which ] ) ? get_page_by_path( $paths[ $which ] ) : null;
+		$paths = array( 'hub' => '', 'lookup' => '/list-lookup', 'notices' => '/notices' );
+		$page  = null;
+		if ( isset( $paths[ $which ] ) ) {
+			// "nij-checker" was the first address (12/29/2026); the pages still answer there until tools/nij-check-apply.sh renames them.
+			foreach ( array( J5NC_SLUG, 'nij-checker' ) as $root ) {
+				$page = get_page_by_path( $root . $paths[ $which ] );
+				if ( $page ) {
+					break;
+				}
+			}
+		}
 		$cache[ $which ] = $page && in_array( $page->post_status, array( 'publish', 'draft', 'private' ), true ) ? (string) get_permalink( $page ) : '';
 	}
 	return $cache[ $which ];
@@ -435,7 +444,7 @@ function j5nc_enqueue( $with_lookup = false ) {
 function j5nc_crumbs( $here ) {
 	$hub = j5nc_url( 'hub' );
 	echo '<nav class="j5nc-crumbs" aria-label="Breadcrumb">';
-	echo $hub ? '<a href="' . esc_url( $hub ) . '">NIJ Checker</a>' : '<span>NIJ Checker</span>';
+	echo $hub ? '<a href="' . esc_url( $hub ) . '">NIJ Check Tool</a>' : '<span>NIJ Check Tool</span>';
 	echo '<span aria-hidden="true">/</span><span>' . esc_html( $here ) . '</span></nav>';
 }
 
@@ -471,4 +480,42 @@ function j5nc_form_hidden( $url ) {
 			echo '<input type="hidden" name="' . esc_attr( $k ) . '" value="' . esc_attr( $v ) . '">';
 		}
 	}
+}
+
+/** The tool's address. It went live as /nij-checker/ and was renamed the same day; the old address redirects. */
+if ( ! defined( 'J5NC_SLUG' ) ) {
+	define( 'J5NC_SLUG', 'nij-check-tool' );
+}
+
+/** Old address to new, with the rest of the path and the query string kept, once the pages have been renamed. */
+add_action( 'template_redirect', function () {
+	if ( ! is_404() ) {
+		return;
+	}
+	$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+	if ( ! preg_match( '#^/nij-checker(/[^?]*)?(\?.*)?$#', $uri, $m ) || ! get_page_by_path( J5NC_SLUG ) ) {
+		return;
+	}
+	wp_safe_redirect( home_url( '/' . J5NC_SLUG . ( isset( $m[1] ) && '' !== $m[1] ? $m[1] : '/' ) ) . ( $m[2] ?? '' ), 301 );
+	exit;
+}, 1 );
+
+/**
+ * The tool's own menu: a bar across the top of all three pages with the tool's name and its two
+ * tools, the current page marked. Someone who lands on one result from an outside link can see the rest.
+ */
+function j5nc_toolbar( $here ) {
+	$items = array(
+		'hub'     => array( 'Tool Home', j5nc_url( 'hub' ) ),
+		'lookup'  => array( 'NIJ List Lookup', j5nc_url( 'lookup' ) ),
+		'notices' => array( 'NIJ Notice Board', j5nc_url( 'notices' ) ),
+	);
+	echo '<nav class="j5nc-bar" aria-label="NIJ Check Tool"><div class="j5nc-wrap j5nc-wrap--wide j5nc-bar__in"><span class="j5nc-bar__name">NIJ Check Tool</span><ul>';
+	foreach ( $items as $key => $it ) {
+		if ( '' === $it[1] ) {
+			continue;
+		}
+		echo '<li><a href="' . esc_url( $it[1] ) . '"' . ( $key === $here ? ' class="is-on" aria-current="page"' : '' ) . '>' . esc_html( $it[0] ) . '</a></li>';
+	}
+	echo '</ul></div></nav>';
 }

@@ -3,7 +3,7 @@
  * Template Name: J5 NIJ List Lookup
  * Template Post Type: page
  *
- * Tool 1 of the public NIJ checker (/nij-checker/list-lookup/, WC_NIJ_CHECKER_CONTRACT_1,
+ * Tool 1 of the public NIJ Check Tool (/nij-check-tool/list-lookup/, WC_NIJ_CHECKER_CONTRACT_1,
  * 12/29/2026). The visitor types a manufacturer, a model, or both; the page shows what NIJ
  * says about that armor today. The data comes from the DP through this site's own route
  * (inc/j5-nij-check.php): the browser never calls the DP and never sees the secret.
@@ -31,9 +31,10 @@ get_header();
 ?>
 <div id="primary" class="site-main j5nc"><?php /* header.php already opens the page main element; only one per page */ ?>
 
+	<?php j5nc_toolbar( 'lookup' ); ?>
+
 	<header class="j5nc-hero">
 		<div class="j5nc-wrap j5nc-wrap--wide">
-			<?php j5nc_crumbs( 'NIJ List Lookup' ); ?>
 			<h1 class="j5nc-h1">NIJ List Lookup</h1>
 			<p class="j5nc-lead">Type the manufacturer, the model, or both, the way they read on the armor's label. You will see what NIJ says about that armor today, with any NIJ Advisory or Safety Notice behind it.</p>
 

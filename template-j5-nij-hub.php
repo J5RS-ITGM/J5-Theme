@@ -1,15 +1,15 @@
 <?php
 /**
- * Template Name: J5 NIJ Checker (Hub)
+ * Template Name: J5 NIJ Check Tool (Hub)
  * Template Post Type: page
  *
- * Hub for the public NIJ Compliant Products List & Notice Checker (/nij-checker/).
+ * Hub for the public NIJ Compliant Products List & Notice Check Tool (/nij-check-tool/).
  * Two tools hang off it: the NIJ List Lookup (template-j5-nij-check.php) and the NIJ
  * Notice Board (template-j5-nij-notices.php). The counts and the latest notices come
  * from the DP through j5nc_notices() while the page is built; when the DP cannot be
  * reached those two blocks are left out and the rest of the page still works.
  *
- * The "Link To This Checker" block is there on purpose: this page is meant to be
+ * The "Link To This Tool" block is there on purpose: this page is meant to be
  * linked from policy manuals, training material and articles.
  *
  * Module inc/j5-nij-check.php, styles assets/css/j5-nij-check.css,
@@ -32,10 +32,12 @@ get_header();
 ?>
 <div id="primary" class="site-main j5nc"><?php /* header.php already opens the page main element; only one per page */ ?>
 
+	<?php j5nc_toolbar( 'hub' ); ?>
+
 	<header class="j5nc-hero j5nc-hero--hub">
 		<div class="j5nc-wrap j5nc-wrap--wide">
 			<p class="j5nc-eyebrow">Free Public Tool. No Login.</p>
-			<h1 class="j5nc-h1 j5nc-h1--hub">NIJ Compliant Products List <span>&amp; Notice Checker</span></h1>
+			<h1 class="j5nc-h1 j5nc-h1--hub">NIJ Compliant Products List <span>&amp; Notice Check Tool</span></h1>
 			<p class="j5nc-lead">Look up any body armor model on the NIJ Compliant Products List, and read every NIJ Advisory and Safety Notice in one place. We pull both from NIJ every morning. Same facts for every manufacturer.</p>
 
 			<form class="j5nc-form j5nc-form--hub" action="<?php echo esc_url( j5nc_form_action( $j5h_lookup ? $j5h_lookup : $j5h_self ) ); ?>" method="get" role="search">
@@ -105,7 +107,7 @@ get_header();
 		<div class="j5nc-wrap j5nc-wrap--wide j5nc-two">
 			<div>
 				<p class="j5nc-eyebrow">For Agencies, Trainers &amp; Writers</p>
-				<h2 class="j5nc-h2">Link To This Checker</h2>
+				<h2 class="j5nc-h2">Link To This Tool</h2>
 				<p>Put it in a policy manual, a training handout, a grant packet or an article. It is free to link, and you do not need to ask. A link to one model opens straight on that result.</p>
 				<p>Want the badge on your own site? Copy the code and paste it where you want it to show.</p>
 			</div>
@@ -115,7 +117,7 @@ get_header();
 				<p class="j5nc-linkbox__label" id="j5nc-l2">Badge Code</p>
 				<div class="j5nc-copy"><code id="j5nc-code"><?php echo esc_html( $j5h_badge ); ?></code><button type="button" class="j5nc-copy__btn" data-j5nc-copy="j5nc-code" aria-describedby="j5nc-l2">Copy</button></div>
 				<p class="j5nc-linkbox__label">How The Badge Looks</p>
-				<a class="j5nc-badgelink" href="<?php echo esc_url( $j5h_self ); ?>"><span class="j5nc-badgelink__mark" aria-hidden="true">J5</span><span><strong>Check Armor On The NIJ List</strong><br><small>Free NIJ CPL &amp; notice checker</small></span></a>
+				<a class="j5nc-badgelink" href="<?php echo esc_url( $j5h_self ); ?>"><span class="j5nc-badgelink__mark" aria-hidden="true">J5</span><span><strong>Check Armor On The NIJ List</strong><br><small>Free NIJ CPL &amp; notice check tool</small></span></a>
 			</div>
 		</div>
 	</section>

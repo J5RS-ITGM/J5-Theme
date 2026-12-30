@@ -3,7 +3,7 @@
  * Template Name: J5 NIJ Notice Board
  * Template Post Type: page
  *
- * Tool 2 of the public NIJ checker (/nij-checker/notices/): every NIJ Advisory Notice
+ * Tool 2 of the public NIJ Check Tool (/nij-check-tool/notices/): every NIJ Advisory Notice
  * and Safety Notice, newest first, each linked to NIJ's own notice. Built on the server
  * from the DP (j5nc_notices() in inc/j5-nij-check.php), so every notice is in the page
  * HTML and the filters are plain links: it works with scripts off.
@@ -62,9 +62,10 @@ get_header();
 ?>
 <div id="primary" class="site-main j5nc"><?php /* header.php already opens the page main element; only one per page */ ?>
 
+	<?php j5nc_toolbar( 'notices' ); ?>
+
 	<header class="j5nc-hero">
 		<div class="j5nc-wrap j5nc-wrap--wide">
-			<?php j5nc_crumbs( 'NIJ Notice Board' ); ?>
 			<h1 class="j5nc-h1">NIJ Advisory &amp; Safety Notices</h1>
 			<p class="j5nc-lead">Every notice NIJ has posted about a body armor model, newest first. Each one links to NIJ's own notice, which is the official word.</p>
 			<?php j5nc_disclaimer(); ?>

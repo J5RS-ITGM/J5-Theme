@@ -1,10 +1,10 @@
-/* Check Your Armor (NIJ checker). Calls this site's own route (inc/j5-nij-check.php), which
+/* NIJ Check Tool. Calls this site's own route (inc/j5-nij-check.php), which
    calls the DP server side. Every value is printed with textContent: nothing from the
    response is ever written as HTML. Same layout for every row and every brand. */
 (function () {
 	'use strict';
 
-	/* Copy buttons (hub "Link To This Checker", and "Copy Link To This Result" on a card). */
+	/* Copy buttons (hub "Link To This Tool", and "Copy Link To This Result" on a card). */
 	function copyText(text, btn) {
 		var done = function () {
 			var old = btn.textContent;
@@ -164,13 +164,13 @@
 		}).then(function (r) {
 			if (mine !== seq) { return; }
 			if (r.status === 429) { message('That is a lot of searches in a short time. Wait a minute and try again.'); return; }
-			if (r.status !== 200 || !r.d || !r.d.ok) { message('The checker is not available right now. Please try again in a little while.'); return; }
+			if (r.status !== 200 || !r.d || !r.d.ok) { message('The lookup is not available right now. Please try again in a little while.'); return; }
 			render(r.d);
 			if (pushUrl && window.history && history.replaceState) {
 				history.replaceState(null, '', location.pathname + '?' + tail);
 			}
 		}).catch(function () {
-			if (mine === seq) { message('The checker is not available right now. Please try again in a little while.'); }
+			if (mine === seq) { message('The lookup is not available right now. Please try again in a little while.'); }
 		}).then(function () {
 			if (mine === seq) { box.setAttribute('aria-busy', 'false'); go.disabled = false; }
 		});
