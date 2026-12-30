@@ -532,3 +532,39 @@ function j5nc_toolbar( $here ) {
 	}
 	echo '</ul></div></nav>';
 }
+
+/**
+ * Company names on the NIJ list, A to Z, for the lookup's manufacturer pick list
+ * ({DP}/api/armorsync/nij-manufacturers, WC_NIJ_NOTICES_ROUTE_REPLY_1). Names are exactly as NIJ lists them.
+ * Kept 12 hours (the DP reads the list once a morning). Any failure returns an empty list, kept 5 minutes,
+ * and the box stays a plain text box.
+ */
+function j5nc_manufacturers() {
+	$cached = get_transient( 'j5nc_mans' );
+	if ( is_array( $cached ) ) {
+		return $cached;
+	}
+	$names = array();
+	if ( function_exists( 'j5as_on' ) && j5as_on() ) {
+		$res  = wp_remote_get( j5as_base() . '/nij-manufacturers', array(
+			'timeout' => J5NC_TIMEOUT,
+			'headers' => array( 'X-J5-ArmorSync-Secret' => (string) J5_ARMORSYNC_SECRET, 'Accept' => 'application/json' ),
+		) );
+		$code = is_wp_error( $res ) ? 0 : (int) wp_remote_retrieve_response_code( $res );
+		$body = 200 === $code ? json_decode( (string) wp_remote_retrieve_body( $res ), true ) : null;
+		if ( is_array( $body ) && isset( $body['manufacturers'] ) && is_array( $body['manufacturers'] ) ) {
+			foreach ( $body['manufacturers'] as $name ) {
+				$name = is_string( $name ) ? j5nc_text( $name, 120 ) : '';
+				if ( '' !== $name ) {
+					$names[] = $name;
+				}
+			}
+			$names = array_slice( array_values( array_unique( $names ) ), 0, 3000 );
+		}
+		if ( 401 === $code ) {
+			update_option( 'j5nc_dp_401', time(), false );
+		}
+	}
+	set_transient( 'j5nc_mans', $names, $names ? 12 * HOUR_IN_SECONDS : 5 * MINUTE_IN_SECONDS );
+	return $names;
+}

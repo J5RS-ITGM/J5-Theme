@@ -26,6 +26,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 add_action( 'wp_enqueue_scripts', function () { j5nc_enqueue( true ); } );
 
 $j5l_notices = j5nc_url( 'notices' );
+$j5l_mans    = j5nc_manufacturers(); // empty until the DP route is live: the box is then a plain text box
 
 get_header();
 ?>
@@ -41,7 +42,10 @@ get_header();
 			<form class="j5nc-form" id="j5nc-form" action="<?php echo esc_url( get_permalink() ); ?>" method="get" role="search">
 				<div class="j5nc-field">
 					<label for="j5nc-man">Manufacturer</label>
-					<input type="search" id="j5nc-man" name="manufacturer" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Example: Hesco">
+					<input type="search" id="j5nc-man" name="manufacturer" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="<?php echo $j5l_mans ? 'Type or pick a manufacturer' : 'Example: Hesco'; ?>"<?php echo $j5l_mans ? ' list="j5nc-mans"' : ''; ?>>
+					<?php if ( $j5l_mans ) : ?>
+						<datalist id="j5nc-mans"><?php foreach ( $j5l_mans as $j5l_name ) : ?><option value="<?php echo esc_attr( $j5l_name ); ?>"><?php endforeach; ?></datalist>
+					<?php endif; ?>
 				</div>
 				<div class="j5nc-field j5nc-field--q">
 					<label for="j5nc-q">Model</label>
