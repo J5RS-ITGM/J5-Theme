@@ -445,11 +445,11 @@ function j5nc_badge( $text, $tone ) {
 }
 
 /**
- * The disclaimer (Eric's wording, 12/29/2026). Printed under the search on every checker
+ * The disclaimer (Eric's wording, 12/29/2026): a heading with the data line under it. Printed under the search on every checker
  * page and again at the foot of the page, so nobody takes this for an NIJ site.
  */
 function j5nc_disclaimer( $where = 'top' ) {
-	echo '<p class="j5nc-disc j5nc-disc--' . esc_attr( $where ) . '"><strong>Not affiliated with or endorsed by NIJ.</strong> Data from the NIJ Compliant Products List and NIJ notices.</p>';
+	echo '<div class="j5nc-disc j5nc-disc--' . esc_attr( $where ) . '"><h2 class="j5nc-disc__h">Not Affiliated With Or Endorsed By NIJ</h2><p>Data from the NIJ Compliant Products List and NIJ notices.</p></div>';
 }
 
 /**

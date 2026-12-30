@@ -70,10 +70,11 @@
 .j5nc-crumbs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#8f8f8f}
 .j5nc .j5nc-crumbs a{color:#8f8f8f;text-decoration:none}
 .j5nc .j5nc-crumbs a:hover{color:var(--c-gold)}
-.j5nc-disc{margin:16px 0 0;font-size:15px;color:#cfcfcf}
-.j5nc-disc strong{color:#fff;font-weight:600}
-.j5nc-disc--foot{margin:0;padding:20px 0 40px;border-top:1px solid var(--c-line);color:#8f8f8f}
-.j5nc-band .j5nc-disc--foot{margin-top:28px;padding-bottom:0}
+.j5nc-disc{margin:20px 0 0;padding:14px 18px;max-width:860px;border:1px solid var(--c-line);border-left:3px solid var(--c-gold);border-radius:2px;background:var(--c-bg2)}
+.j5nc-disc__h{font-family:'Bebas Neue',Impact,sans-serif;font-weight:400;font-size:22px;line-height:1.1;letter-spacing:.04em;text-transform:uppercase;color:#fff;margin:0 0 4px}
+.j5nc .j5nc-disc p{margin:0;font-size:15px;color:var(--c-dim)}
+.j5nc-disc--foot{margin:0 0 40px;max-width:none}
+.j5nc-band .j5nc-disc--foot{margin:28px 0 0}
 .j5nc-band{padding:64px 0;border-bottom:1px solid var(--c-line)}
 .j5nc-band--alt{background:var(--c-bg2)}
 .j5nc-band p{color:var(--c-dim);margin:0 0 16px}
